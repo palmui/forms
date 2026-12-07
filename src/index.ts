@@ -2,8 +2,17 @@ export { textLimit, limitText } from './length.js';
 export { finiteNumber, parseNumber, clampNumber, snapNumberToStep, stepNumber } from './number.js';
 export { createCurrencyFormat, parseCurrency, finiteAmount, normalizeCurrencyNumber, formatCurrencyNumber, currencyCaret } from './currency.js';
 export type { CurrencyFormat, CurrencyDraft } from './currency.js';
-export { emailDomain, emailDomains, emailParts, validEmail, cleanEmail } from './email.js';
+export { emailDomain, emailDomains, emailParts, validEmail, cleanEmail, emailSuggestions } from './email.js';
 export { phoneCountry, phoneCountries, readPhone, maskPhone, phonePlaceholder } from './phone.js';
 export type { CurrencyFormatOptions, CurrencyDisplay, CurrencyPosition, PhoneCountry, PhoneCountryOption, PhoneInputState } from './types.js';
 export { createNumberController, mountNumberInput } from './number-controller.js';
 export type { NumberController, NumberOptions, NumberState, NumberBinding } from './number-controller.js';
+
+export type { EmailSuggestion } from './email.js';
+export { otpLength, otpCharacters, normalizeOtp, editOtp } from './otp.js';
+export type { OtpInputType, OtpEdit } from './otp.js';
+export { createPasswordAssessment } from './password-assessment.js';
+export type { PasswordAssessment, PasswordAssessmentOptions } from './password-assessment.js';
+export { createPasswordWorkerEstimator } from './password-worker.js';
+export type { WorkerContext } from './password-worker.js';
+export type { PasswordStrengthContext, PasswordStrengthEstimator, PasswordStrengthScore, PasswordStrengthState, StrengthRequest, StrengthResponse } from './password.types.js';

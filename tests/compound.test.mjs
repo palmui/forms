@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {otpLength,otpCharacters,normalizeOtp,editOtp,emailSuggestions,createPasswordAssessment,createPasswordWorkerEstimator} from '../dist/index.js';
+const turn=()=>new Promise(resolve=>setImmediate(resolve));
+test('OTP normalization preserves Unicode digits, length and slot edit boundaries',()=>{
+ assert.equal(otpLength(Infinity),6);assert.equal(otpLength(100),32);
+ assert.deepEqual(otpCharacters('１٢۳x-4'),['1','2','3','4']);
+ assert.deepEqual(normalizeOtp('a1Ｂ',4,'both'),['a','1','B','']);
+ assert.deepEqual(editOtp(['1','','',''],'２3',1),{slots:['1','2','3',''],focusIndex:3,atEnd:false});
+ assert.deepEqual(editOtp(['','','',''],'12345',2),{slots:['1','2','3','4'],focusIndex:3,atEnd:true});
+ assert.equal(editOtp([''], 'x',0),null);assert.equal(editOtp([''],'1',3),null);
+});
+test('email suggestions preserve local-part and deduplicate normalized domains',()=>{
+ assert.deepEqual(emailSuggestions('Case+tag@EX',['example.com','EXAMPLE.com','@exchange.com','example.net']),[
+ {domain:'example.com',address:'Case+tag@example.com'},{domain:'exchange.com',address:'Case+tag@exchange.com'},{domain:'example.net',address:'Case+tag@example.net'}]);
+ assert.deepEqual(emailSuggestions('bad@@ex',['example.com']),[]);
+ assert.deepEqual(emailSuggestions('x@example.com',['example.com']),[]);
+});
+test('password assessment aborts stale work and only publishes the current ready result',async()=>{
+ const c=createPasswordAssessment();let resolveOld,resolveNew,oldSignal;
+ const estimator=(value,ctx)=>new Promise(resolve=>{if(value==='old'){resolveOld=resolve;oldSignal=ctx.signal;}else resolveNew=resolve;});
+ c.evaluate('old',{estimator});c.evaluate('new',{estimator});
+ assert.equal(oldSignal.aborted,true);resolveNew(4);await turn();resolveOld(1);await turn();
+ assert.deepEqual(c.getSnapshot(),{status:'ready',score:4});
+ assert.equal(JSON.stringify(c.getSnapshot()).includes('new'),false);
+ c.clear();assert.deepEqual(c.getSnapshot(),{status:'idle',score:null});c.destroy();
+});
+test('password debounce, invalid scores and disposal are deterministic',async()=>{
+ const c=createPasswordAssessment();let calls=0;
+ c.evaluate('one',{estimator:()=>{calls++;return 1},debounce:20});c.clear();
+ await new Promise(resolve=>setTimeout(resolve,30));assert.equal(calls,0);
+ c.evaluate('two',{estimator:()=>5});await turn();assert.equal(c.getSnapshot().status,'error');
+ c.destroy();c.destroy();c.evaluate('three',{estimator:()=>{calls++;return 2}});assert.equal(calls,0);
+});
+test('worker transport handles cancellation, latest queued job and teardown',async()=>{
+ const sent=[];let terminated=0;
+ const worker={postMessage:message=>sent.push(message),terminate:()=>terminated++};
+ const estimator=createPasswordWorkerEstimator(()=>worker);
+ const old=new AbortController(),latest=new AbortController();
+ const first=estimator.estimate('first',{signal:old.signal,userInputs:[],generation:1});
+ old.abort();await assert.rejects(first,{name:'AbortError'});
+ const next=estimator.estimate('latest',{signal:latest.signal,userInputs:[],generation:2});
+ assert.equal(sent.length,1);worker.onmessage({data:{id:sent[0].id,score:1}});
+ assert.equal(sent.length,2);worker.onmessage({data:{id:sent[1].id,score:4}});
+ assert.equal(await next,4);estimator.dispose();assert.equal(terminated,1);
+});

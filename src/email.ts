@@ -25,3 +25,14 @@ export function validEmail(value: string): boolean {
 export function cleanEmail(value: string): string {
   return value.replace(/[\r\n]/g, '').replace(/^[\t\f ]+|[\t\f ]+$/g, '')
 }
+
+export interface EmailSuggestion { readonly domain:string;readonly address:string }
+/** Plain-mode completions preserve the local part and never reinterpret an invalid address. */
+export function emailSuggestions(value:string,presets:readonly string[]):EmailSuggestion[] {
+  const at=value.indexOf('@');
+  if(at<1||at!==value.lastIndexOf('@'))return [];
+  const {localPart,domain}=emailParts(value);
+  if(!validEmail(localPart+'@example.com'))return [];
+  const prefix=domain.toLowerCase();
+  return emailDomains(presets).filter(item=>item.startsWith(prefix)&&item!==prefix).map(item=>({domain:item,address:localPart+'@'+item}));
+}
