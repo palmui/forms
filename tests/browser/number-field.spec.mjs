@@ -8,6 +8,7 @@ test('decimal steps, keyboard, bounds, wheel and external form reset',async({pag
  await input.fill('broken');expect(await input.evaluate(el=>el.validity.valid)).toBe(false);await input.press('Enter');await expect(input).toHaveValue('0');
  await input.fill('11');await input.press('Enter');await expect(input).toHaveValue('10');
  expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('amount'))).toBe('10');
+ expect(await page.evaluate(()=>window.api.submissions)).toEqual(['0','10']);
  await page.getByRole('button',{name:'Reset'}).click();await expect.poll(()=>page.evaluate(()=>window.api.field.value)).toBe(0.1);await expect(input).toHaveValue('0.1');
 });
 test('layout changes preserve input identity; holding repeats and releasing stops',async({page})=>{

@@ -1,5 +1,6 @@
 <!doctype html><html lang="en" data-palm-theme="midnight"><head><meta charset="utf-8"><title>Number field</title><style>body{width:640px}</style></head><body><form id="form"><button type="reset">Reset</button></form><main id="host"><span id="keep">Keep</span></main><script type="module">
 import {mountNumberField} from '../../dist/index.js';import '@palmui/tokens/palm.css';import '@palmui/styles/index.css';import '../../styles/index.css';
 const events=[],field=mountNumberField(document.querySelector('#host'),{label:'Amount',name:'amount',form:'form',value:0.1,min:0,max:10,step:0.2,largeStep:2,required:true,steppers:'end',holdToRepeat:true,wheel:'focus',wheelLoop:true,onChange:value=>events.push(value)});
-window.api={field,events};document.body.dataset.ready='true';
+const submissions=[];document.querySelector('#form').addEventListener('submit',event=>{event.preventDefault();submissions.push(new FormData(event.currentTarget).get('amount'));});
+window.api={field,events,submissions};document.body.dataset.ready='true';
 </script></body></html>
