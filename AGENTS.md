@@ -1,0 +1,1 @@
+Keep value algorithms independent of rendering and frameworks. Preserve exact decimal behavior and locale/metadata semantics. Separate incomplete drafts from committed model values. Test edge cases, native ownership, cleanup and package exports. Never modify the private source workspace.
