@@ -5,9 +5,9 @@
 <label>Phone <input id="phone" type="tel" required></label><label for="country">Country</label><select id="country"></select><input id="phone-value" name="phone" type="hidden">
 <label>Amount <input id="amount" type="text" required></label><input id="amount-value" name="amount" type="hidden"><button id="increase" type="button">Increase</button><button id="decrease" type="button">Decrease</button>
 <label>Password <input id="password" type="password" name="password"></label><button id="toggle" type="button">Show</button>
-<button type="reset">Reset</button></form>
+<div id="tags-host" style="max-width:360px"></div><button type="reset">Reset</button></form>
 <script type="module">
-import {mountOtpInput,mountEmailInput,mountPhoneInput,mountCurrencyInput,mountPasswordInput} from '../../dist/index.js';
+import {mountOtpInput,mountEmailInput,mountPhoneInput,mountCurrencyInput,mountPasswordInput,mountTagInput} from '../../dist/index.js';
 const $=id=>document.getElementById(id);
 window.completed=[];window.edits=[];
 window.email=mountEmailInput({input:$('email'),domains:['example.com','example.net'],onChange:state=>window.edits.push(state.value)});
@@ -16,5 +16,8 @@ window.otp=mountOtpInput({inputs:[...$('otp').querySelectorAll('input:not([type=
 window.phone=mountPhoneInput({input:$('phone'),hidden:$('phone-value'),countrySelect:$('country'),country:'US',countries:['US','GB']});
 window.amount=mountCurrencyInput({input:$('amount'),hidden:$('amount-value'),value:12.5,currency:'USD',locale:'en-US',precision:2,min:0,max:100,step:.1,increment:$('increase'),decrement:$('decrease')});
 window.password=mountPasswordInput({input:$('password'),toggle:$('toggle')});
+window.tagRejections=[];window.tagChanges=[];
+window.tags=mountTagInput($('tags-host'),{label:'Tags',name:'tags',value:['Café'],suggestions:['Café','TypeScript',{value:'blocked',disabled:true}],max:3,clearable:true,required:true,onReject:r=>window.tagRejections.push(r),onChange:v=>window.tagChanges.push(v)});
+window.mountTagInput=mountTagInput;
 document.body.dataset.ready='true';
 </script></body></html>

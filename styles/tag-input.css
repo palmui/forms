@@ -123,3 +123,6 @@
   .palm-ui-tag-input__chip { border-color: ButtonText; }
   .palm-ui-tag-input__option[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
+
+/* Native field owns its hidden elements; author display rules must not override hidden. */
+.palm-ui-tag-input--native :is(.palm-ui-tag-input__clear, .palm-ui-field__footer, .palm-ui-tag-input__popup)[hidden] { display: none !important; }

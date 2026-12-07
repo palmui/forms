@@ -31,3 +31,6 @@ export type { PasswordBinding, PasswordBindingOptions } from './password-dom.js'
 
 export { createTagInputRules, cleanTag, tagKey, tagLimit, tagSeparator, tagInputLabels } from './tag-input.js';
 export type { TagInputSuggestion, TagInputBackspace, TagInputRejectReason, TagInputLabels, TagInputRuleOptions, TagInputRules, TagCandidate, TagRejection, TagAppendResult } from './tag-input.js';
+
+export { mountTagInput } from './tag-dom.js';
+export type { TagBinding, TagBindingOptions, TagInputState } from './tag-dom.js';

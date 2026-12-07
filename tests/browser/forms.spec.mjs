@@ -62,3 +62,60 @@ test('native password strength is local, visibility resets and teardown restores
  await expect(input).toHaveValue('');await expect.poll(()=>page.evaluate(()=>window.password.getSnapshot().status)).toBe('idle');
  await page.evaluate(()=>window.password.destroy());await expect(page.locator('#toggle')).not.toHaveAttribute('aria-controls');
 });
+
+test('native tags share suggestion rules, keyboard editing and repeated canonical form values',async({page})=>{
+ const input=page.getByRole('combobox',{name:'Tags'}),host=page.locator('#tags-host');
+ await input.fill('cafe'); await input.press('Enter');
+ await expect.poll(()=>page.evaluate(()=>window.tagRejections.at(-1)?.reason)).toBe('duplicate');
+ await input.fill('Type');await input.press('ArrowDown');
+ await expect(input).toHaveAttribute('aria-expanded','true');
+ const active=await input.getAttribute('aria-activedescendant');
+ expect(active).toBeTruthy();await expect(host.locator('[aria-selected=true]')).toHaveAttribute('id',active);
+ await input.press('Enter');
+ await expect.poll(()=>page.evaluate(()=>window.tags.getSnapshot().values)).toEqual(['Café','TypeScript']);
+ await input.fill('blocked');await input.press('Enter');
+ await expect.poll(()=>page.evaluate(()=>window.tagRejections.at(-1)?.reason)).toBe('notInList');
+ await input.fill('');await input.press('ArrowLeft');await page.keyboard.press('F2');
+ const editor=host.locator('input.palm-ui-tag-input__editor:not(.palm-ui-tag-input__draft)');
+ await expect(editor).toBeFocused();await editor.fill('JS');await editor.press('Enter');
+ expect(await page.evaluate(()=>new FormData(document.getElementById('form')).getAll('tags'))).toEqual(['Café','JS']);
+ await input.focus();await input.fill('last,');
+ await expect.poll(()=>page.evaluate(()=>window.tags.getSnapshot().values)).toEqual(['Café','JS','last']);
+ await expect(input).toHaveJSProperty('readOnly',true);
+ await page.getByRole('button',{name:'Очистить теги'}).click();
+ expect(await input.evaluate(el=>el.checkValidity())).toBe(false);
+ await page.getByRole('button',{name:'Reset'}).click();
+ await expect.poll(()=>page.evaluate(()=>window.tags.getSnapshot().values)).toEqual(['Café']);
+ expect(await input.evaluate(el=>el.checkValidity())).toBe(true);
+});
+
+test('native tag paste, IME, safe text, external form ownership and teardown',async({page})=>{
+ const input=page.getByRole('combobox',{name:'Tags'}),host=page.locator('#tags-host');
+ await input.focus();
+ await input.evaluate(el=>{
+  const data=new DataTransfer();data.setData('text/plain','a\nb');
+  el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+ });
+ expect(await page.evaluate(()=>window.tags.getSnapshot().values)).toEqual(['Café','a','b']);
+ await page.evaluate(()=>window.tags.setValue([]));
+ await input.evaluate(el=>{
+  el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+  el.value='漢,';el.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true}));
+ });
+ expect(await page.evaluate(()=>window.tags.getSnapshot().values)).toEqual([]);
+ await input.evaluate(el=>el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true})));
+ expect(await page.evaluate(()=>window.tags.getSnapshot().values)).toEqual(['漢']);
+ await page.evaluate(()=>window.tags.setValue(['<img src=x onerror=alert(1)>']));
+ await expect(host.locator('img')).toHaveCount(0);await expect(host.locator('.palm-ui-tag-input__label')).toHaveText('<img src=x onerror=alert(1)>');
+ expect(await page.evaluate(()=>{
+  const root=document.createElement('div');root.textContent='keep';document.body.append(root);
+  const binding=window.mountTagInput(root,{form:'form',name:'external',value:['one','two']});
+  let rejected=false;try{window.mountTagInput(root)}catch{rejected=true}
+  const data=new FormData(document.getElementById('form')).getAll('external');
+  binding.destroy();binding.destroy();
+  const keep=root.textContent;const again=window.mountTagInput(root);again.destroy();root.remove();
+  return {data,keep,rejected};
+ })).toEqual({data:['one','two'],keep:'keep',rejected:true});
+ await page.evaluate(()=>window.tags.destroy());
+ await expect(host.locator('.palm-ui-tag-input')).toHaveCount(0);
+});
