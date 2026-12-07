@@ -47,3 +47,7 @@ The caller supplies surrounding markup, accessible labels and optional status vi
 Import `mountSearchInput` from `@palmui/forms/search` with the optional `@palmui/select` peer. This avoids coupling unrelated form consumers to Select. SearchInput uses the same select popup geometry as Vue. `renderPanel(panel,{query,loading,close})` renders application-owned results and may return cleanup. It supports focus/click opening, outside dismissal, Escape, clearing, loading announcements and `onSearch` on Enter. Load `@palmui/forms/styles.css`. External updates are silent.
 
 For a stateful search panel, `renderPanel` may return `{ update(context), destroy() }`. The existing panel and focused controls are retained while its renderer identity is unchanged. Legacy renderers returning a cleanup function continue to remount on updates. `close(true)` restores input focus without reopening the panel.
+
+### Native OTP presentation
+
+`mountOtpField(host, options)` composes `mountOtpInput` with the shared slot, digit, caret and status-ring styles. It exposes stable `inputs`, a canonical `value`, partial `update`, `focus` and `destroy`. Status is application-owned (`idle`, `success`, `error`); completion emits the code without assuming it is correct. Length/type changes rebuild the slot binding while preserving the original form reset baseline. Use the independent Forms stylesheet.

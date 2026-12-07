@@ -7,6 +7,8 @@ export interface OtpBindingOptions {
   inputs:readonly HTMLInputElement[];
   hidden:HTMLInputElement;
   value?:string|undefined;
+  /** Optional form reset baseline, distinct from the initial displayed value. */
+  resetValue?:string|undefined;
   type?:OtpInputType|undefined;
   required?:boolean|undefined;
   onChange?:(value:string)=>void;
@@ -15,6 +17,7 @@ export interface OtpBindingOptions {
 export interface OtpBinding extends ReadableStore<OtpState>{
   setValue(value:string):void;
   focus(index?:number):void;
+  refresh():void;
   destroy():void;
 }
 /** Bind the caller's slot inputs and canonical hidden input. No markup is replaced. */
@@ -79,14 +82,15 @@ export function mountOtpInput(options:OtpBindingOptions):OtpBinding {
       preserveAttributes(scope,input,['maxlength','inputmode']);
       input.removeAttribute('maxlength');if(!input.hasAttribute('inputmode'))input.inputMode=type==='numbers'?'numeric':'text';
       on(scope,input,'focus',()=>{if(activeIndex!==index){activeIndex=index;atEnd=false;}});
+      on(scope,input,'click',()=>{activeIndex=index;atEnd=false;input.select();});
       on(scope,input,'input',event=>{if(!composing.has(index)&&!(event as InputEvent).isComposing)edit(input.value,index);});
       on(scope,input,'compositionstart',()=>{if(!unavailable())composing.add(index);});
       on(scope,input,'compositionend',()=>{if(composing.delete(index))edit(input.value,index);else sync();});
       on(scope,input,'paste',event=>{if(event.clipboardData){event.preventDefault();edit(event.clipboardData.getData('text/plain'),index);}});
       on(scope,input,'keydown',event=>key(event,index));
     });
-    scope.add(listenFormReset(first,()=>{composing.clear();atEnd=false;publish(normalizeOtp(baseline,length,type),true,false);}));
+    scope.add(listenFormReset(first,()=>{composing.clear();atEnd=false;publish(normalizeOtp(options.resetValue??baseline,length,type),true,false);}));
     sync();
   }catch(error){scope.dispose();throw error;}
-  return {getSnapshot:store.getSnapshot,subscribe:store.subscribe,focus,setValue(value){if(disposed)return;composing.clear();atEnd=false;publish(normalizeOtp(value,length,type),false,false);},destroy(){if(disposed)return;disposed=true;composing.clear();scope.dispose();}};
+  return {getSnapshot:store.getSnapshot,subscribe:store.subscribe,focus,refresh(){if(disposed)return;publish(store.getSnapshot().slots,false,false);},setValue(value){if(disposed)return;composing.clear();atEnd=false;publish(normalizeOtp(value,length,type),false,false);},destroy(){if(disposed)return;disposed=true;composing.clear();scope.dispose();}};
 }

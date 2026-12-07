@@ -44,3 +44,5 @@ export * from './input-model.js';
 export * from './text-input.js';
 export * from './field.js';
 export * from './input-group.js';
+
+export * from './otp-field.js';

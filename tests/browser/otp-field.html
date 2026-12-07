@@ -1,0 +1,5 @@
+<!doctype html><html lang="en" data-palm-theme="midnight"><head><meta charset="utf-8"><title>OTP field</title><style>body{width:640px}</style></head><body><form id="form"><main id="host"><span id="keep">Keep</span></main><button type="reset">Reset</button></form><script type="module">
+import {mountOtpField} from '../../dist/index.js';import '@palmui/tokens/palm.css';import '@palmui/styles/index.css';import '../../styles/index.css';
+const events=[],complete=[],field=mountOtpField(document.querySelector('#host'),{label:'Code',name:'code',length:4,required:true,value:'1',onChange:v=>events.push(v),onComplete:v=>complete.push(v)});
+window.api={field,events,complete};document.body.dataset.ready='true';
+</script></body></html>
