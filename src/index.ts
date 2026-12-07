@@ -34,3 +34,8 @@ export type { TagInputSuggestion, TagInputBackspace, TagInputRejectReason, TagIn
 
 export { mountTagInput } from './tag-dom.js';
 export type { TagBinding, TagBindingOptions, TagInputState } from './tag-dom.js';
+
+export { bindPressRepeat } from './press-repeat.js';
+export type { PressRepeatOptions, PressRepeatBinding } from './press-repeat.js';
+export { mountNumberField } from './number-field.js';
+export type { NativeNumberFieldOptions, NumberFieldBinding, NumberFieldStepperStyle, NumberFieldWheel } from './number-field.js';
