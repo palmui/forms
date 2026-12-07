@@ -174,3 +174,6 @@
  .palm-ui-number-field__stepper, .palm-ui-input-group__addon { border-color: CanvasText; }
  .palm-ui-number-field__stepper:focus-visible { outline-color: Highlight; }
 }
+
+/* Preserve the composable field's grid alignment in every renderer. */
+.palm-ui-field { align-content: start; }
