@@ -1,0 +1,45 @@
+/* Phone input: country metadata and editing live in the consumer; presentation stays themeable. */
+.palm-ui-phone-input { --palm-phone-input-control-height: var(--palm-field-control-height, var(--palm-control-height)); display: grid; align-content: start; gap: var(--palm-space-2); min-inline-size: 0; font-family: var(--palm-font-family-sans); color: var(--palm-field-foreground); }
+.palm-ui-phone-input__controls { display: flex; align-items: stretch; gap: var(--palm-space-2); min-inline-size: 0; }
+.palm-ui-phone-input__number { flex: 1; inline-size: 0; min-inline-size: 0; text-align: start; direction: ltr; font-variant-numeric: tabular-nums; }
+.palm-ui-phone-input__controls--framed {
+  gap: 0; box-sizing: border-box; min-block-size: var(--palm-phone-input-control-height);
+  border: var(--palm-control-border-width) solid var(--palm-field-appearance-border, var(--palm-field-border)); border-radius: var(--palm-radius-control);
+  background: var(--palm-field-appearance-background, var(--palm-field-background));
+  transition: border-color var(--palm-motion-duration-fast) var(--palm-motion-easing-standard), background-color var(--palm-motion-duration-fast) var(--palm-motion-easing-standard);
+}
+.palm-ui-phone-input:where(:not([data-disabled]):not([data-readonly])) > .palm-ui-phone-input__controls--framed:hover:where(:not(:focus-within)) { border-color: var(--palm-field-appearance-hover, var(--palm-field-hover)); background: var(--palm-field-appearance-background-hover, var(--palm-field-background)); }
+.palm-ui-phone-input__controls--framed:focus-within { border-color: var(--palm-field-appearance-focus, var(--palm-field-focus)); background: var(--palm-field-appearance-background-focus, var(--palm-field-background)); }
+.palm-ui-phone-input .palm-ui-phone-input__controls--framed :is(.palm-ui-phone-input__number, .palm-ui-phone-input__country .palm-ui-selectbox .palm-ui-alternative-select-trigger) {
+  min-block-size: calc(var(--palm-phone-input-control-height) - var(--palm-control-border-width) * 2); block-size: auto;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+.palm-ui-phone-input .palm-ui-phone-input__controls--framed .palm-ui-selectbox-trigger { min-block-size: 0; border: 0; background: transparent; }
+.palm-ui-phone-input__controls--combined > .palm-ui-phone-input__country { position: relative; }
+.palm-ui-phone-input__controls--combined > .palm-ui-phone-input__country::after { content: ''; position: absolute; inset-inline-end: 0; inset-block: 0; margin-block: auto; transform: translateX(var(--palm-control-divider-offset, 0px)); inline-size: var(--palm-control-border-width); block-size: var(--palm-space-5); background: var(--palm-phone-input-divider); pointer-events: none; }
+.palm-ui-phone-input__prefix { display: inline-flex; align-items: center; flex: none; gap: var(--palm-space-2); max-inline-size: 45%; padding-inline-start: var(--palm-space-3); color: var(--palm-color-text-secondary); font-size: var(--palm-font-size-sm); }
+.palm-ui-phone-input__prefix img { display: inline-block; vertical-align: middle; inline-size: var(--palm-space-5); block-size: var(--palm-space-4); object-fit: contain; }
+.palm-ui-phone-input__prefix svg { inline-size: var(--palm-space-4); block-size: var(--palm-space-4); }
+.palm-ui-phone-input[data-disabled] > .palm-ui-phone-input__controls--framed { background: var(--palm-field-appearance-disabled-background, var(--palm-field-disabled)); }
+.palm-ui-phone-input[data-invalid="true"] > .palm-ui-phone-input__controls--framed { border-color: var(--palm-field-invalid); }
+.palm-ui-phone-input__country { flex: 0 0 auto; inline-size: auto; min-inline-size: 0; }
+.palm-ui-phone-input__country > .palm-ui-selectbox { --palm-field-control-height: var(--palm-phone-input-control-height); }
+.palm-ui-phone-input__country .palm-ui-alternative-select-trigger { block-size: 100%; min-block-size: var(--palm-field-control-height, var(--palm-control-height)); gap: var(--palm-space-2); }
+.palm-ui-phone-input__country .palm-ui-alternative-select-control { flex: 1; }
+.palm-ui-phone-input__country .palm-ui-selectbox-alternative-value:has(> .palm-ui-phone-input__country-value) { overflow: visible; }
+.palm-ui-phone-input__country-value { display: inline-flex; align-items: center; gap: var(--palm-space-2); white-space: nowrap; direction: ltr; }
+.palm-ui-phone-input__country-display { display: inline-flex; align-items: center; font-size: var(--palm-font-size-xs); font-weight: var(--palm-font-weight-medium); color: var(--palm-color-text-secondary); }
+.palm-ui-phone-input__country-display img { display: block; inline-size: var(--palm-space-5); block-size: var(--palm-space-4); object-fit: contain; }
+.palm-ui-phone-input__calling-code { font-size: var(--palm-font-size-md); font-weight: var(--palm-font-weight-bold); color: var(--palm-field-foreground); font-variant-numeric: tabular-nums; }
+.palm-ui-phone-input__country-value--animated > :is(.palm-ui-phone-input__country-display, .palm-ui-phone-input__calling-code) { animation: palm-ui-phone-prefix-pop var(--palm-phone-input-prefix-motion-duration) var(--palm-phone-input-prefix-motion-easing) both; transform-origin: center; }
+@keyframes palm-ui-phone-prefix-pop { from { transform: scale(.4) rotate(-20deg); } to { transform: none; } }
+.palm-ui-phone-input__country .palm-ui-alternative-select-content { min-inline-size: min(18rem, calc(100vw - var(--palm-space-6))); }
+.palm-ui-phone-input__country-option { display: flex; align-items: center; justify-content: space-between; flex: 1; min-inline-size: 0; gap: var(--palm-space-4); }
+.palm-ui-phone-input__country-option > span:first-child { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palm-ui-phone-input__option-code { flex-shrink: 0; color: var(--palm-select-muted); font-variant-numeric: tabular-nums; }
+.palm-ui-phone-input[data-invalid="true"] :is(.palm-ui-input, .palm-ui-alternative-select-trigger) { border-color: var(--palm-field-invalid); }
+.palm-ui-phone-input[data-disabled] { opacity: .65; }
+.palm-ui-phone-input[data-disabled] :is(.palm-ui-input, .palm-ui-alternative-select-trigger) { opacity: 1; }
+@media (max-width: 680px) { .palm-ui-phone-input__number { font-size: var(--palm-font-size-base); } }
+@media (prefers-reduced-motion: reduce) { .palm-ui-phone-input__controls--framed { transition: none; } .palm-ui-phone-input__country-value--animated > :is(.palm-ui-phone-input__country-display, .palm-ui-phone-input__calling-code) { animation: none; } }
+@media (forced-colors: active) { .palm-ui-phone-input__controls--framed { border-color: CanvasText; } .palm-ui-phone-input__controls--framed:focus-within { outline: var(--palm-control-indicator-width) solid Highlight; outline-offset: var(--palm-control-border-width); } .palm-ui-phone-input__controls--combined > .palm-ui-phone-input__country::after { background: CanvasText; } }

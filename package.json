@@ -12,7 +12,8 @@
     "dist",
     "src",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "styles"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -41,9 +42,20 @@
     "./phone": {
       "types": "./dist/phone.d.ts",
       "import": "./dist/phone.js"
-    }
+    },
+    "./styles.css": "./styles/index.css",
+    "./forms.css": "./styles/forms.css",
+    "./field-effects.css": "./styles/field-effects.css",
+    "./currency-input.css": "./styles/currency-input.css",
+    "./otp-input.css": "./styles/otp-input.css",
+    "./email-input.css": "./styles/email-input.css",
+    "./phone-input.css": "./styles/phone-input.css",
+    "./password-input.css": "./styles/password-input.css",
+    "./search-input.css": "./styles/search-input.css"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "engines": {
     "node": ">=20.19"
   },
@@ -58,5 +70,9 @@
   },
   "devDependencies": {
     "typescript": "5.9.3"
+  },
+  "peerDependencies": {
+    "@palmui/tokens": "^0.1.0",
+    "@palmui/styles": "^0.1.0"
   }
 }

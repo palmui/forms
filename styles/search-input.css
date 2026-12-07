@@ -1,0 +1,56 @@
+.palm-ui-search-input { min-inline-size: 0; }
+.palm-ui-search-input .palm-ui-search-input__clear {
+  inline-size: auto;
+  min-inline-size: var(--palm-space-6);
+  padding-inline: var(--palm-space-1);
+  font: var(--palm-font-weight-medium) var(--palm-font-size-xs)/1 var(--palm-font-family-sans);
+}
+.palm-ui-search-input__dropdown {
+  position: fixed;
+  inset: auto;
+  z-index: var(--palm-layer-dropdown);
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--palm-space-2);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border: var(--palm-control-border-width) solid var(--palm-field-appearance-border, var(--palm-dropdown-menu-border));
+  border-radius: var(--palm-dropdown-menu-radius);
+  background: var(--palm-field-appearance-background, var(--palm-dropdown-menu-background));
+  color: var(--palm-dropdown-menu-foreground);
+  font: var(--palm-font-size-sm)/1.5 var(--palm-font-family-sans);
+}
+.palm-ui-search-input:is(.palm-ui-field-appearance--transparent, .palm-ui-field-appearance--transparent-strong) > .palm-ui-search-input__dropdown {
+  background: var(--palm-dropdown-menu-background);
+}
+.palm-ui-search-input__filters:has(+ *) {
+  padding-block-end: var(--palm-space-2);
+  border-block-end: var(--palm-control-border-width) solid var(--palm-color-border-subtle);
+}
+.palm-ui-search-input__footer:not(:first-child) {
+  margin-block-start: var(--palm-space-2);
+  padding-block-start: var(--palm-space-2);
+  border-block-start: var(--palm-control-border-width) solid var(--palm-color-border-subtle);
+}
+.palm-ui-search-input__status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.palm-ui-search-input__loader { animation: palm-ui-search-input-spin 1s linear infinite; }
+@keyframes palm-ui-search-input-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .palm-ui-search-input__loader { animation: none; }
+}
+.palm-ui-search-input .palm-ui-input::-webkit-search-cancel-button { display: none; }
+.palm-ui-search-input:is(.palm-ui-field-appearance--borderless, .palm-ui-field-appearance--borderless-raised) .palm-ui-input:focus-visible {
+  outline: var(--palm-control-border-width) solid var(--palm-field-focus);
+  outline-offset: calc(-1 * var(--palm-control-border-width));
+}
+@media (forced-colors: active) {
+  .palm-ui-search-input .palm-ui-input:focus-visible { outline-color: Highlight; }
+}

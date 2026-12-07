@@ -1,0 +1,9 @@
+/* Currency uses the shared field/group state tokens and radius/density axes. */
+.palm-ui-currency-input { display: grid; align-content: start; gap: var(--palm-space-2); min-inline-size: 0; font-family: var(--palm-font-family-sans); }
+.palm-ui-currency-input__control { gap: var(--palm-space-2); padding-inline: var(--palm-space-3); }
+.palm-ui-currency-input__symbol { display: inline-flex; flex-shrink: 0; align-items: center; color: var(--palm-color-text-secondary); font-size: var(--palm-font-size-base); font-weight: var(--palm-font-weight-medium); line-height: var(--palm-font-leading-body); }
+.palm-ui-currency-input__control[data-currency-position="end"] > .palm-ui-currency-input__symbol { order: 1; }
+.palm-ui-input-group > .palm-ui-currency-input__text { flex: 1; min-inline-size: 0; padding-inline: 0; font-variant-numeric: tabular-nums; }
+.palm-ui-currency-input__text:disabled { opacity: 1; }
+.palm-ui-currency-input[data-disabled] > .palm-ui-field__label { opacity: .65; }
+.palm-ui-currency-input__sr-only { position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -1,0 +1,60 @@
+/* Optional underline text field. Requires palm.css + components.css. */
+.palm-ui-field--underline .palm-ui-field__control {
+  --palm-input-adornment-inset: var(--palm-space-1);
+  --palm-field-effect-font-size: var(--palm-font-size-md);
+  --palm-field-effect-height: max(var(--palm-field-control-height, var(--palm-control-height)), calc(var(--palm-field-effect-font-size) * var(--palm-font-leading-body) + var(--palm-field-effect-border-width) * 2));
+  --palm-field-effect-border: var(--palm-field-appearance-border, var(--palm-field-border));
+  position: relative; min-width: 0; box-sizing: border-box;
+  block-size: var(--palm-field-effect-height);
+  border: 0; border-block-end: var(--palm-field-effect-border-width) solid var(--palm-field-effect-border);
+  border-radius: 0; background: var(--palm-field-background-transparent);
+  transition: border-color var(--palm-motion-duration-fast) var(--palm-motion-easing-standard);
+}
+.palm-ui-field--underline .palm-ui-field__control:hover:where(:not(:has(.palm-ui-input:disabled)):not(:focus-within):not(:has(.palm-ui-input:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"])))) {
+  --palm-field-effect-border: var(--palm-field-appearance-hover, var(--palm-field-hover));
+}
+.palm-ui-field--underline .palm-ui-field__control:focus-within {
+  --palm-field-effect-border: var(--palm-field-appearance-focus, var(--palm-field-focus));
+}
+.palm-ui-field--underline .palm-ui-field__control:has(.palm-ui-input:disabled) { opacity: .68; cursor: not-allowed; }
+.palm-ui-field--underline .palm-ui-field__control .palm-ui-input {
+  block-size: 100%; min-block-size: 0; border: 0; border-radius: 0;
+  background: transparent; outline: none; box-shadow: none;
+  padding-inline: var(--palm-input-leading-width, var(--palm-space-1)) var(--palm-input-trailing-width, var(--palm-space-1)); font-size: var(--palm-field-effect-font-size);
+}
+.palm-ui-field--underline .palm-ui-field__control .palm-ui-input:disabled { opacity: 1; }
+.palm-ui-field--underline .palm-ui-field__control .palm-ui-input:focus,
+.palm-ui-field--underline .palm-ui-field__control .palm-ui-input:hover {
+  border: 0; background: transparent; outline: none; box-shadow: none;
+}
+.palm-ui-field__underline {
+  position: absolute; inset-inline: 0;
+  inset-block-end: calc(var(--palm-field-effect-border-width) * -1);
+  block-size: var(--palm-field-effect-line-width);
+  background: var(--palm-field-underline-accent);
+  transform: scaleX(0); transform-origin: center;
+  transition: transform var(--palm-field-underline-duration) var(--palm-motion-easing-standard);
+  pointer-events: none;
+}
+.palm-ui-field__underline[data-origin="left"] { transform-origin: left center; }
+.palm-ui-field__underline[data-origin="right"] { transform-origin: right center; }
+.palm-ui-field__control:focus-within > .palm-ui-field__underline { transform: scaleX(1); }
+.palm-ui-field--underline[data-invalid="true"] > .palm-ui-field__control,
+.palm-ui-field--underline .palm-ui-field__control:has(.palm-ui-input:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"])) {
+  --palm-field-effect-border: var(--palm-field-invalid);
+}
+.palm-ui-field[data-invalid="true"] > .palm-ui-field__control > .palm-ui-field__underline,
+.palm-ui-field__control:has(.palm-ui-input:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"])) > .palm-ui-field__underline { background: var(--palm-field-invalid); }
+@media (max-width: 680px) {
+  .palm-ui-field--underline .palm-ui-field__control { --palm-field-effect-font-size: var(--palm-font-size-base); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .palm-ui-field--underline .palm-ui-field__control, .palm-ui-field__underline { transition: none; }
+}
+@media (forced-colors: active) {
+  .palm-ui-field--underline .palm-ui-field__control { --palm-field-effect-border: CanvasText; }
+  .palm-ui-field--underline .palm-ui-field__control:focus-within { --palm-field-effect-border: Highlight; }
+  .palm-ui-field__underline { background: Highlight; }
+}
+
+.palm-ui-field--underline .palm-ui-field__control .palm-ui-input-shell[data-adorned] { block-size: 100%; }

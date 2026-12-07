@@ -1,0 +1,176 @@
+/* Palm UI Forms: composable Form Field, Input Group, Number Field.
+ * Requires dist/palm.css + styles/components.css; no global resets.
+ */
+.palm-ui-form { display: grid; gap: var(--palm-space-6); min-width: 0; font-family: var(--palm-font-family-sans); }
+.palm-ui-form__grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: var(--palm-space-5); min-width: 0; }
+.palm-ui-form__full { grid-column: 1 / -1; }
+.palm-ui-form__actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--palm-space-3); }
+.palm-ui-form__note { color: var(--palm-form-hint); font-size: var(--palm-font-size-xs); line-height: var(--palm-font-leading-body); }
+.palm-ui-form-field { display: grid; align-content: start; gap: var(--palm-space-2); min-width: 0; font-family: var(--palm-font-family-sans); color: var(--palm-color-text-primary); }
+.palm-ui-form-field__label { font-size: var(--palm-font-size-sm); font-weight: var(--palm-font-weight-medium); color: var(--palm-form-label); }
+.palm-ui-form-field__hint { font-size: var(--palm-font-size-xs); color: var(--palm-form-hint); line-height: var(--palm-font-leading-body); }
+.palm-ui-form-field__required { color: var(--palm-form-error); padding-inline-start: 2px; }
+.palm-ui-form-field__error { margin: 0; color: var(--palm-form-error); font-size: var(--palm-font-size-xs); line-height: var(--palm-font-leading-body); }
+.palm-ui-form-field__error:empty { display: none; }
+.palm-ui-form-field[data-invalid="true"] .palm-ui-input,
+.palm-ui-form-field[data-invalid="true"] .palm-ui-select,
+.palm-ui-form-field[data-invalid="true"] .palm-ui-textarea { border-color: var(--palm-form-error); }
+.palm-ui-input-group, .palm-ui-number-field {
+  display: flex; align-items: stretch; width: 100%; min-width: 0; box-sizing: border-box;
+  min-height: var(--palm-field-control-height, var(--palm-control-height)); border: 1px solid var(--palm-field-appearance-border, var(--palm-form-group-border));
+  border-radius: var(--palm-radius-control); background: var(--palm-field-appearance-background, var(--palm-form-group-background));
+  overflow: hidden;
+  transition: border-color var(--palm-motion-duration-fast) var(--palm-motion-easing-standard),
+    background-color var(--palm-motion-duration-fast) var(--palm-motion-easing-standard);
+}
+.palm-ui-input-group:hover:where(:not(:has(.palm-ui-input:disabled, .palm-ui-select:disabled)):not(:focus-within):not(:has(:is(.palm-ui-input, .palm-ui-select):is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"])))),
+.palm-ui-number-field:hover:where(:not(:has(input:disabled)):not(:focus-within):not(:has(.palm-ui-input:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"])))) {
+  border-color: var(--palm-field-appearance-hover, var(--palm-form-group-hover));
+  background: var(--palm-field-appearance-background-hover, var(--palm-field-appearance-background, var(--palm-form-group-background)));
+}
+.palm-ui-input-group:focus-within, .palm-ui-number-field:focus-within {
+  border-color: var(--palm-field-appearance-focus, var(--palm-form-group-focus)); outline: none;
+  background: var(--palm-field-appearance-background-focus, var(--palm-field-appearance-background, var(--palm-form-group-background)));
+}
+.palm-ui-input-group:has(:is(.palm-ui-input, .palm-ui-select):is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"])),
+.palm-ui-number-field:has(.palm-ui-input:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"])) { border-color: var(--palm-form-error); }
+.palm-ui-input-group:has(.palm-ui-input:disabled, .palm-ui-select:disabled), .palm-ui-number-field:has(input:disabled) { opacity: .65; cursor: not-allowed; }
+.palm-ui-input-group .palm-ui-input, .palm-ui-input-group .palm-ui-select,
+.palm-ui-number-field .palm-ui-input {
+  flex: 1 1 auto; min-width: 0; min-height: 0; width: 1px; border: 0; border-radius: 0;
+  background: transparent; outline: none; box-shadow: none;
+}
+.palm-ui-input-group .palm-ui-input:focus-visible, .palm-ui-input-group .palm-ui-select:focus-visible,
+.palm-ui-number-field .palm-ui-input:focus-visible { outline: 0; border: 0; }
+.palm-ui-input-group > .palm-ui-input-shell[data-adorned] { display: flex; align-items: stretch; flex: 1 1 auto; inline-size: 1px; min-inline-size: 0; }
+.palm-ui-input-group .palm-ui-input:hover:not(:disabled), .palm-ui-number-field .palm-ui-input:hover:not(:disabled) { border: 0; }
+.palm-ui-number-field .palm-ui-input:disabled { opacity: 1; }
+.palm-ui-input-group__addon {
+  display: inline-flex; align-items: center; flex: none; max-width: 46%;
+  padding-inline: var(--palm-space-3); border-inline-end: 1px solid var(--palm-field-appearance-border, var(--palm-form-group-border));
+  background: var(--palm-field-appearance-addon-background, var(--palm-form-addon-background)); color: var(--palm-form-addon-foreground);
+  font: var(--palm-font-size-sm)/var(--palm-font-leading-body) var(--palm-font-family-sans);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.palm-ui-input-group__addon--trailing { border-inline-end: 0; border-inline-start: 1px solid var(--palm-field-appearance-border, var(--palm-form-group-border)); }
+.palm-ui-input-group__action {
+  display: inline-flex; justify-content: center; align-items: center; flex: none;
+  min-width: 42px; border: 0; border-inline-start: 1px solid var(--palm-field-appearance-border, var(--palm-form-group-border));
+  padding: 0 var(--palm-space-3); background: var(--palm-field-appearance-addon-background, var(--palm-form-addon-background));
+  color: var(--palm-form-addon-foreground); cursor: pointer;
+}
+.palm-ui-input-group__action:focus-visible, .palm-ui-number-field__stepper:focus-visible { outline: 2px solid var(--palm-field-appearance-focus, var(--palm-form-group-focus)); outline-offset: -3px; }
+.palm-ui-number-field__stepper:focus-visible { outline-color: var(--palm-field-focus); }
+.palm-ui-input-group__action:disabled { cursor: not-allowed; opacity: .55; }
+.palm-ui-input-group__fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.palm-ui-input-group--composed {
+  --palm-ui-input-group-inner-height: calc(var(--palm-field-control-height, var(--palm-control-height)) - var(--palm-control-border-width) * 2);
+  --palm-ui-input-group-inner-radius: max(0px, calc(var(--palm-radius-control) - var(--palm-control-border-width)));
+  --palm-ui-input-group-divider-width: var(--palm-control-border-width);
+  overflow: visible;
+}
+.palm-ui-input-group--composed[data-hide-dividers] { --palm-ui-input-group-divider-width: 0px; }
+.palm-ui-input-group--composed[data-invalid] { border-color: var(--palm-form-error); }
+.palm-ui-input-group--composed > :is(.palm-ui-input, .palm-ui-input-shell) { min-block-size: var(--palm-ui-input-group-inner-height); }
+.palm-ui-input-group--composed > .palm-ui-input-shell > .palm-ui-input { min-block-size: var(--palm-ui-input-group-inner-height); }
+.palm-ui-input-group__segment {
+  --palm-ui-input-group-start-radius: 0px;
+  --palm-ui-input-group-end-radius: 0px;
+  display: flex;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 38%;
+  align-items: stretch;
+}
+.palm-ui-input-group__segment--start {
+  --palm-ui-input-group-start-radius: var(--palm-ui-input-group-inner-radius);
+  border-inline-end: var(--palm-ui-input-group-divider-width) solid var(--palm-field-appearance-border, var(--palm-form-group-border));
+}
+.palm-ui-input-group__segment--end {
+  --palm-ui-input-group-end-radius: var(--palm-ui-input-group-inner-radius);
+  border-inline-start: var(--palm-ui-input-group-divider-width) solid var(--palm-field-appearance-border, var(--palm-form-group-border));
+}
+.palm-ui-input-group__segment > :is(.palm-ui-input-group__addon, .palm-ui-input-group__action, .palm-ui-selectbox) {
+  max-inline-size: 100%;
+  border: 0;
+}
+.palm-ui-input-group__segment > :is(.palm-ui-input-group__addon, .palm-ui-input-group__action),
+.palm-ui-input-group__segment > .palm-ui-selectbox .palm-ui-selectbox-trigger {
+  border-start-start-radius: var(--palm-ui-input-group-start-radius);
+  border-end-start-radius: var(--palm-ui-input-group-start-radius);
+  border-start-end-radius: var(--palm-ui-input-group-end-radius);
+  border-end-end-radius: var(--palm-ui-input-group-end-radius);
+}
+.palm-ui-input-group__segment > .palm-ui-input-group__addon { flex: 0 1 auto; }
+.palm-ui-input-group__segment > .palm-ui-input-group__action { min-inline-size: 0; }
+.palm-ui-input-group__segment > .palm-ui-selectbox { inline-size: auto; }
+.palm-ui-input-group__segment > .palm-ui-selectbox .palm-ui-selectbox-trigger {
+  min-block-size: var(--palm-ui-input-group-inner-height);
+  block-size: 100%;
+  border: 0;
+  background: transparent;
+}
+.palm-ui-input-group__segment > .palm-ui-selectbox.is-open .palm-ui-selectbox-trigger { background: transparent; }
+.palm-ui-input-group__segment .palm-ui-selectbox-hitbox:focus-visible { outline: var(--palm-control-indicator-width) solid var(--palm-field-focus); outline-offset: calc(var(--palm-control-border-width) * -1); }
+.palm-ui-number-field .palm-ui-input { text-align: start; font-variant-numeric: tabular-nums; appearance: textfield; }
+.palm-ui-number-field .palm-ui-input::-webkit-outer-spin-button,
+.palm-ui-number-field .palm-ui-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.palm-ui-number-field__stepper {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: none; width: 42px; padding: 0; border: 0;
+  border-inline-end: 1px solid var(--palm-field-appearance-border, var(--palm-form-group-border));
+  background: var(--palm-field-appearance-addon-background, var(--palm-form-addon-background)); color: var(--palm-form-addon-foreground);
+  font: var(--palm-font-weight-semibold) var(--palm-font-size-lg)/1 var(--palm-font-family-sans);
+  cursor: pointer;
+}
+.palm-ui-number-field__stepper:last-child { border-inline-end: 0; border-inline-start: 1px solid var(--palm-field-appearance-border, var(--palm-form-group-border)); }
+.palm-ui-number-field__stepper:disabled { opacity: .45; cursor: not-allowed; }
+/* Shared number/currency steppers. The field continues to own all state colors. */
+.palm-ui-input-steppers { display: flex; flex: none; align-self: stretch; align-items: center; gap: var(--palm-space-1); padding: var(--palm-space-1); order: 2; }
+.palm-ui-stepper-button { --palm-stepper-button-size: min(var(--palm-space-8), calc(var(--palm-field-control-height, var(--palm-control-height)) - var(--palm-space-2) - var(--palm-control-border-width) * 2)); display: inline-flex; flex: none; align-items: center; justify-content: center; inline-size: var(--palm-stepper-button-size); block-size: var(--palm-stepper-button-size); min-block-size: 0; box-sizing: border-box; padding: 0; border: 0; border-radius: var(--palm-form-stepper-radius); background: var(--palm-form-stepper-background); color: var(--palm-form-addon-foreground); cursor: pointer; touch-action: manipulation; transition: background-color var(--palm-motion-duration-fast) var(--palm-motion-easing-standard), color var(--palm-motion-duration-fast) var(--palm-motion-easing-standard); }
+.palm-ui-number-field[data-stepper-appearance] {
+  --palm-ui-number-stepper-field: var(--palm-field-appearance-background, var(--palm-form-group-background));
+  --palm-ui-number-stepper-fill: color-mix(in srgb, var(--palm-ui-number-stepper-field), var(--palm-form-stepper-background) 60%);
+  --palm-ui-number-stepper-hover: color-mix(in srgb, var(--palm-ui-number-stepper-field) 86%, var(--palm-color-text-primary));
+}
+.palm-ui-number-field[data-stepper-appearance="hover"] { --palm-ui-number-stepper-fill: transparent; }
+.palm-ui-number-field[data-stepper-appearance="none"],
+.palm-ui-number-field[data-stepper-appearance="auto"][data-steppers="stacked"] {
+  --palm-ui-number-stepper-fill: transparent;
+  --palm-ui-number-stepper-hover: transparent;
+}
+.palm-ui-number-field[data-stepper-appearance] .palm-ui-stepper-button { background: var(--palm-ui-number-stepper-fill); }
+@media (hover: hover) {
+  :is(.palm-ui-input-group__action, .palm-ui-number-field__stepper):hover:not(:disabled) {
+    background: color-mix(in srgb, var(--palm-field-appearance-addon-background, var(--palm-form-addon-background)) 86%, var(--palm-color-text-primary));
+    color: var(--palm-color-text-primary);
+  }
+  .palm-ui-stepper-button:hover:where(:not(:disabled)) {
+    background: color-mix(in srgb, var(--palm-form-stepper-background) 86%, var(--palm-color-text-primary));
+    color: var(--palm-color-text-primary);
+  }
+  .palm-ui-number-field[data-stepper-appearance] .palm-ui-stepper-button:hover:where(:not(:disabled)) { background: var(--palm-ui-number-stepper-hover); }
+}
+.palm-ui-stepper-button:disabled { opacity: .4; cursor: not-allowed; }
+.palm-ui-stepper-button:focus-visible { outline: var(--palm-control-indicator-width) solid var(--palm-field-focus); outline-offset: calc(var(--palm-control-border-width) * -1); }
+.palm-ui-input-steppers[data-vertical] { flex-direction: column; justify-content: center; gap: 0; padding-block: var(--palm-control-border-width); }
+.palm-ui-input-steppers[data-vertical] .palm-ui-stepper-button { --palm-stepper-button-size: calc((var(--palm-field-control-height, var(--palm-control-height)) - var(--palm-control-border-width) * 4) / 2); }
+.palm-ui-stepper-button--split { align-self: center; margin-inline: var(--palm-space-1); }
+.palm-ui-stepper-button--start { order: -1; }
+.palm-ui-stepper-button--end { order: 2; }
+.palm-ui-number-field[data-steppers="split"] > .palm-ui-input { text-align: center; }
+.palm-ui-currency-input__control:is([data-steppers="end"], [data-steppers="stacked"]) { padding-inline-end: 0; }
+.palm-ui-currency-input__control[data-steppers="split"] { padding-inline: 0; gap: var(--palm-space-2); }
+@media (pointer: coarse) { .palm-ui-input-steppers { padding-block: 0; } .palm-ui-stepper-button { --palm-stepper-button-size: calc(var(--palm-field-control-height, var(--palm-control-height)) - var(--palm-control-border-width) * 2); } }
+@media (prefers-reduced-motion: reduce) { .palm-ui-stepper-button { transition: none; } }
+@media (forced-colors: active) { .palm-ui-stepper-button { color: ButtonText; background: ButtonFace; border: 1px solid ButtonText; } .palm-ui-stepper-button:disabled { color: GrayText; } .palm-ui-stepper-button:focus-visible { outline-color: Highlight; } }
+@media (forced-colors: active) { .palm-ui-number-field[data-stepper-appearance] .palm-ui-stepper-button { background: ButtonFace; } }
+@media (max-width: 680px) { .palm-ui-form__grid { grid-template-columns: minmax(0,1fr); } .palm-ui-form__full { grid-column: 1; } }
+@media (prefers-reduced-motion: reduce) { .palm-ui-input-group,.palm-ui-number-field { transition: none; } }
+@media (forced-colors: active) {
+ .palm-ui-input-group, .palm-ui-number-field { border-color: CanvasText; }
+ .palm-ui-input-group:focus-within, .palm-ui-number-field:focus-within { outline: 2px solid Highlight; outline-offset: 2px; }
+ .palm-ui-form-field__error { color: MarkText; }
+ .palm-ui-number-field__stepper, .palm-ui-input-group__addon { border-color: CanvasText; }
+ .palm-ui-number-field__stepper:focus-visible { outline-color: Highlight; }
+}
