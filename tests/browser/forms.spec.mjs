@@ -44,8 +44,10 @@ test('native currency localizes display and preserves exact step and form value'
  const amount=page.getByRole('spinbutton',{name:'Amount'});
  await expect(amount).toHaveValue('12.50');await amount.focus();await expect(amount).toHaveValue('12.5');
  await amount.fill('0.2');await page.keyboard.press('ArrowUp');await expect(amount).toHaveValue('0.3');
- await page.getByRole('button',{name:'Increase'}).click();await expect(amount).toHaveValue('0.40');
- await amount.fill('105');expect(await amount.evaluate(el=>el.checkValidity())).toBe(false);
+ await page.getByRole('button',{name:'Increase'}).click();await expect(amount).toHaveValue('0.4');await expect(amount).toBeFocused();
+ await amount.fill('105');await expect(amount).toHaveValue('105');
+ expect(await page.evaluate(()=>window.amount.getSnapshot())).toMatchObject({value:105,valid:false});
+ expect(await amount.evaluate(el=>el.checkValidity())).toBe(false);
  await page.getByRole('button',{name:'Reset'}).click();await expect(amount).toHaveValue('12.50');
  expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('amount'))).toBe('12.5');
  await page.evaluate(()=>window.amount.destroy());await expect(page.locator('#amount')).not.toHaveAttribute('role');

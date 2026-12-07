@@ -91,12 +91,20 @@ export function mountCurrencyInput(options:CurrencyBindingOptions):CurrencyBindi
     for(const button of buttons)preserveAttributes(scope,button,['disabled']);
     editing=bindTextEditing(scope,input,edit,sync);
     on(scope,input,'beforeinput',()=>{before={start:input.selectionStart??0,end:input.selectionEnd??0};});
-    on(scope,input,'focus',()=>{focused=true;const current=store.getSnapshot();if(parseCurrency(current.draft,format,options.allowNegative!==false)?.value!==undefined)display(current.value);});
+    on(scope,input,'focus',()=>{
+      focused=true;
+      const current=store.getSnapshot(),start=input.selectionStart??current.draft.length,end=input.selectionEnd??start;
+      if(parseCurrency(current.draft,format,options.allowNegative!==false)?.value!==undefined){
+        display(current.value);
+        if(!disposed&&input.matches(':focus'))input.setSelectionRange(currencyCaret(current.draft,input.value,start,format),currencyCaret(current.draft,input.value,end,format));
+      }
+    });
     on(scope,input,'blur',()=>{focused=false;const wasComposing=editing?.composing;editing?.cancel();const current=store.getSnapshot();if(wasComposing||blocked(input)||parseCurrency(current.draft,format,options.allowNegative!==false)?.value!==undefined)display(current.value);else sync();});
     on(scope,input,'keydown',event=>{
       if(event.defaultPrevented||event.isComposing||editing?.composing||blocked(input)||event.ctrlKey||event.metaKey||event.altKey||invalidBounds)return;
       if(['ArrowUp','ArrowDown','PageUp','PageDown'].includes(event.key)){event.preventDefault();move(event.key==='ArrowUp'||event.key==='PageUp'?1:-1,event.shiftKey||event.key.startsWith('Page'));}
     });
+    for(const button of buttons)on(scope,button,'pointerdown',event=>{if(input.matches(':focus'))event.preventDefault();});
     if(increment)on(scope,increment,'click',()=>{move(1);});
     if(decrement)on(scope,decrement,'click',()=>{move(-1);});
     scope.add(listenFormReset(input,()=>{editing?.cancel();display(baseline,true);}));
