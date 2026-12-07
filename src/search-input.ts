@@ -2,11 +2,13 @@ import { createCleanupScope, listenToViewport, observeAnchorVisibility, viewport
 import { selectPopupGeometry } from '@palmui/select';
 import { mountTextInput, type TextInputOptions, type TextInputBinding, type FieldAppearance } from './text-input.js';
 export interface SearchPanelContext {readonly query:string;readonly loading:boolean;close():void}
+/** Retained panel content may update without replacing focused controls. */
+export interface SearchPanelBinding {update(context:SearchPanelContext):void;destroy():void}
 export interface SearchInputOptions extends Omit<TextInputOptions,'mask'|'unmask'|'type'|'ariaLabel'|'onChange'> {
  label?:string|undefined;appearance?:FieldAppearance|undefined;clearable?:boolean|undefined;clearLabel?:string|undefined;dropdownLabel?:string|undefined;
  loading?:boolean|undefined;loadingLabel?:string|undefined;
  /** The caller owns application results and can update the panel independently. */
- renderPanel?:((panel:HTMLElement,context:SearchPanelContext)=>void|(()=>void))|undefined;
+ renderPanel?:((panel:HTMLElement,context:SearchPanelContext)=>void|(()=>void)|SearchPanelBinding)|undefined;
  renderLeading?:((document:Document)=>Node)|undefined;
  renderClear?:((document:Document)=>Node)|undefined;
  renderShortcut?:((document:Document)=>Node)|undefined;
@@ -34,7 +36,8 @@ export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={})
  const document=host.ownerDocument,view=document.defaultView;
  if(!view||!host.isConnected)throw new Error('SearchInput requires a connected host');
  const scope=createCleanupScope();
- let options={...initial},disposed=false,visible=false,popupScope:CleanupScope|undefined,panelCleanup:(()=>void)|undefined;
+ let options={...initial},disposed=false,visible=false,restoringFocus=false,popupScope:CleanupScope|undefined;
+ let panelCleanup:(()=>void)|undefined,panelBinding:SearchPanelBinding|undefined,panelRenderer:SearchInputOptions['renderPanel'];
  const root=make(document,'div','palm-ui-search-input'),popup=make(document,'div','palm-ui-search-input__dropdown'),status=make(document,'span','palm-ui-search-input__status');
  const clear=make(document,'button','palm-ui-input-action palm-ui-search-input__clear');clear.type='button';
  do{popup.id='palm-search-'+(++sequence);}while(document.getElementById(popup.id));
@@ -44,11 +47,20 @@ export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={})
  const query=()=>control.value;
  const blocked=()=>Boolean(options.disabled||options.readonly||control.input.matches(':disabled'));
  function canClear(){return options.clearable!==false&&!blocked()&&query()!=='';}
+ function releasePanel(){
+   const previous=panelBinding,cleanup=panelCleanup;panelBinding=undefined;panelCleanup=undefined;panelRenderer=undefined;
+   try{previous?.destroy();}finally{cleanup?.();}
+ }
  function refreshPanel(){
-   if(!visible)return;
-   const previous=panelCleanup;panelCleanup=undefined;previous?.();popup.replaceChildren();
-   const cleanup=options.renderPanel?.(popup,{query:query(),loading:Boolean(options.loading),close});
-   if(typeof cleanup==='function'){if(disposed||!visible)cleanup();else panelCleanup=cleanup;}
+   if(!visible||disposed)return;
+   const renderer=options.renderPanel,context:SearchPanelContext={query:query(),loading:Boolean(options.loading),close};
+   if(panelBinding&&panelRenderer===renderer){panelBinding.update(context);return;}
+   releasePanel();if(!visible||disposed)return;
+   popup.replaceChildren();
+   const mounted=renderer?.(popup,context);
+   if(!visible||disposed){if(typeof mounted==='function')mounted();else mounted?.destroy();return;}
+   panelRenderer=renderer;
+   if(typeof mounted==='function')panelCleanup=mounted;else if(mounted)panelBinding=mounted;
  }
  function onChange(value:string){
    options.value=value;
@@ -86,13 +98,13 @@ export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={})
  function close(restoreFocus=false){
    if(!visible)return;visible=false;
    const previous=popupScope;popupScope=undefined;
-   try{previous?.dispose();}finally{const cleanup=panelCleanup;panelCleanup=undefined;try{cleanup?.();}finally{
+   try{previous?.dispose();}finally{try{releasePanel();}finally{
      if(typeof popup.hidePopover==='function'&&popup.matches(':popover-open'))popup.hidePopover();
-     popup.remove();popup.replaceChildren();set(input,'aria-controls',undefined);if(restoreFocus&&!disposed)input.focus({preventScroll:true});
+     popup.remove();popup.replaceChildren();set(input,'aria-controls',undefined);if(restoreFocus&&!disposed){restoringFocus=true;try{input.focus({preventScroll:true});}finally{restoringFocus=false;}}
    }}
  }
  function show(){
-   if(visible||disposed||blocked()||!options.renderPanel)return;
+   if(visible||disposed||restoringFocus||blocked()||!options.renderPanel)return;
    visible=true;popupScope=createCleanupScope();root.append(popup);
    try{
      refreshPanel();if(!visible||disposed)return;

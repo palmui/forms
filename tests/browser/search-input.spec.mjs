@@ -15,3 +15,12 @@ test('outside closes, readonly prevents opening, and teardown leaves the host',a
  await page.evaluate(()=>window.api.field.update({readonly:true}));await input.click();await expect(panel).toHaveCount(0);
  await page.evaluate(()=>{window.api.field.destroy();window.api.field.destroy()});await expect(input).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
 });
+
+test('retained panel updates preserve focused controls and close with focus without reopening',async({page})=>{
+ const input=page.getByRole('searchbox',{name:'Stable search'}),panel=page.getByRole('region',{name:'Stable results'}),button=panel.getByRole('button',{name:'Filter'});
+ await input.focus();await expect(panel).toBeVisible();await button.focus();await button.evaluate(el=>el.dataset.identity='retained');
+ await page.evaluate(()=>window.api.stable.update({value:'after',loading:true}));await expect(panel).toContainText('after');
+ await expect(button).toBeFocused();await expect(button).toHaveAttribute('data-identity','retained');
+ await page.evaluate(()=>window.api.stable.close(true));await expect(input).toBeFocused();await expect(panel).toHaveCount(0);
+ expect(await page.evaluate(()=>window.api.stableEvents)).toEqual(['mount','update','destroy']);
+});

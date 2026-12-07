@@ -45,3 +45,5 @@ The caller supplies surrounding markup, accessible labels and optional status vi
 ### Native SearchInput
 
 Import `mountSearchInput` from `@palmui/forms/search` with the optional `@palmui/select` peer. This avoids coupling unrelated form consumers to Select. SearchInput uses the same select popup geometry as Vue. `renderPanel(panel,{query,loading,close})` renders application-owned results and may return cleanup. It supports focus/click opening, outside dismissal, Escape, clearing, loading announcements and `onSearch` on Enter. Load `@palmui/forms/styles.css`. External updates are silent.
+
+For a stateful search panel, `renderPanel` may return `{ update(context), destroy() }`. The existing panel and focused controls are retained while its renderer identity is unchanged. Legacy renderers returning a cleanup function continue to remount on updates. `close(true)` restores input focus without reopening the panel.
