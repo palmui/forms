@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Text input</title><style>body{width:640px}</style></head><body><form id="form"><main id="host"><span id="keep">Keep</span></main><button type="reset">Reset</button></form><script type="module">
+import {mountInputField,mountInputGroup} from '../../dist/index.js';import '@palmui/tokens/palm.css';import '@palmui/styles/index.css';import '../../styles/index.css';
+const host=document.querySelector('#host'),events=[];
+const input=mountInputField(host,{label:'Code',name:'code',value:'1234',mask:'0000 0000',unmask:true,required:true,variant:'underline',onChange:v=>events.push(v)});
+const group=mountInputGroup(host,{label:'Website',name:'website',value:'example.com',hint:'Enter a host',showDividers:true});
+const start=document.createElement('span');start.className='palm-ui-input-group__addon';start.textContent='https://';
+const end=document.createElement('button');end.type='button';end.textContent='Clear';end.addEventListener('click',()=>{group.update({value:''});group.focus()});group.setSegments(start,end);
+window.api={input,group,events,start,end};document.body.dataset.ready='true';
+</script></body></html>

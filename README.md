@@ -37,3 +37,7 @@ The caller supplies surrounding markup, accessible labels and optional status vi
 ### Native NumberInput field
 
 `mountNumberField(host, options)` composes the existing number controller, native input, shared field styles and steppers. It supports exact decimal steps, PageUp/PageDown, Home/End, wheel modes, optional looping, pointer repetition, form reset and partial `update`. The `input` and `value` getters and `stepUp`/`stepDown` methods are available; `destroy` removes only the owned field. `bindPressRepeat` can also be reused by adapters that own their button markup. Load the tokens, shared styles and `@palmui/forms/styles.css`.
+
+### Native text fields
+
+`mountTextInput` owns a stable native input shell, optional IMask pattern, raw form value, adornments and reset lifecycle. `mountField` owns label/hint/error/counter presentation; `mountInputField` composes both. `mountInputGroup` accepts caller-owned segment nodes via `setSegments`. External updates are silent, and `destroy` removes the owned subtree. The pure `textMaskValue` and `fieldCounter` models can be reused by framework adapters.

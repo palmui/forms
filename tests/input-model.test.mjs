@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {textMaskValue,fieldCounter} from '../dist/index.js';
+test('SSR-safe mask model preserves raw and formatted value and completeness',()=>{assert.deepEqual(textMaskValue('12345678',{mask:'0000 0000',unmask:true}),{value:'12345678',display:'1234 5678',complete:true,empty:false});assert.equal(textMaskValue('12',{mask:'0000'}).complete,false);assert.equal(textMaskValue('abc').display,'abc');});
+test('field counter state has exact limit and near threshold',()=>{assert.deepEqual(fieldCounter(85,100),{ratio:.85,state:'near'});assert.deepEqual(fieldCounter(0,0),{ratio:1,state:'limit'});assert.equal(fieldCounter(84,100).state,undefined);});

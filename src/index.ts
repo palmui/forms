@@ -39,3 +39,8 @@ export { bindPressRepeat } from './press-repeat.js';
 export type { PressRepeatOptions, PressRepeatBinding } from './press-repeat.js';
 export { mountNumberField } from './number-field.js';
 export type { NativeNumberFieldOptions, NumberFieldBinding, NumberFieldStepperStyle, NumberFieldWheel } from './number-field.js';
+
+export * from './input-model.js';
+export * from './text-input.js';
+export * from './field.js';
+export * from './input-group.js';
