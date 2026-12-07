@@ -28,3 +28,6 @@ export { mountCurrencyInput } from './currency-dom.js';
 export type { CurrencyBinding, CurrencyBindingOptions, CurrencyState } from './currency-dom.js';
 export { mountPasswordInput } from './password-dom.js';
 export type { PasswordBinding, PasswordBindingOptions } from './password-dom.js';
+
+export { createTagInputRules, cleanTag, tagKey, tagLimit, tagSeparator, tagInputLabels } from './tag-input.js';
+export type { TagInputSuggestion, TagInputBackspace, TagInputRejectReason, TagInputLabels, TagInputRuleOptions, TagInputRules, TagCandidate, TagRejection, TagAppendResult } from './tag-input.js';

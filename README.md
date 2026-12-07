@@ -25,3 +25,7 @@ OTP normalization and slot edits, email completions, password assessment schedul
 - `mountPasswordInput({input,toggle,estimator,...})` manages visibility and cancellable strength assessment. By default it lazily loads the local estimator on the main thread; pass a worker-backed estimator from `createPasswordWorkerEstimator` for off-thread computation. No password is included in the strength snapshot, logged or sent remotely. Native HTML owns password submission and required/length constraints.
 
 The caller supplies surrounding markup, accessible labels and optional status visuals. Do not mount multiple bindings on the same elements. Dynamic form-owner changes and dynamic disabled/readonly attributes should be followed by a model update or remount. These native bindings reuse the independent algorithms but are not yet feature-identical to every Vue field and slot.
+
+### Tag input rules
+
+`createTagInputRules(options)` provides framework-independent canonical suggestions, accent/case-insensitive filtering, validation and batch insertion. Its `candidate()` and `append()` return explicit acceptance/rejection results without mutating the caller's values. For editing, pass the other tags to `candidate()`. `tagSeparator()` handles literal delimiters. Tag styles are available at `@palmui/forms/tag-input.css` (use together with the base form and popup styles). Disabled suggestions cannot be inserted by typing their value or label.

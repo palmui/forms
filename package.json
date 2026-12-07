@@ -72,7 +72,12 @@
       "types": "./dist/password.types.d.ts",
       "import": "./dist/password.types.js"
     },
-    "./native.css": "./styles/native.css"
+    "./native.css": "./styles/native.css",
+    "./tag-input.css": "./styles/tag-input.css",
+    "./tag-input": {
+      "types": "./dist/tag-input.d.ts",
+      "import": "./dist/tag-input.js"
+    }
   },
   "sideEffects": [
     "**/*.css"
