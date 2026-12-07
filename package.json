@@ -78,6 +78,11 @@
     "./tag-input": {
       "types": "./dist/tag-input.d.ts",
       "import": "./dist/tag-input.js"
+    },
+    "./search": {
+      "types": "./dist/search-input.d.ts",
+      "import": "./dist/search-input.js",
+      "default": "./dist/search-input.js"
     }
   },
   "sideEffects": [
@@ -109,6 +114,12 @@
   },
   "peerDependencies": {
     "@palmui/tokens": "^0.1.0",
-    "@palmui/styles": "^0.1.0"
+    "@palmui/styles": "^0.1.0",
+    "@palmui/select": "^0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@palmui/select": {
+      "optional": true
+    }
   }
 }
