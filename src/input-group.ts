@@ -20,7 +20,9 @@ export function mountInputGroup(host:HTMLElement,initial:InputGroupOptions):Inpu
  const group=document.createElement('div');group.className='palm-ui-input-group palm-ui-input-group--composed';
  const start=document.createElement('div'),end=document.createElement('div');start.className='palm-ui-input-group__segment palm-ui-input-group__segment--start';end.className='palm-ui-input-group__segment palm-ui-input-group__segment--end';
  set.append(group);field.control.append(set);
- const input=mountTextInput(group,{...options,size:undefined,...field.context,onChange:value=>options.onChange?.(value)});
+ const changed=(value:string)=>{options={...options,value};options.onChange?.(value);};
+ let input:ReturnType<typeof mountTextInput>;
+ try{input=mountTextInput(group,{...options,size:undefined,...field.context,onChange:changed});}catch(cause){field.destroy();throw cause;}
  function render(){
    set.disabled=Boolean(options.disabled);
    for(const [key,value] of [['invalid',Boolean(options.error)],['disabled',Boolean(options.disabled)],['hide-dividers',options.showDividers===false]] as const){
@@ -33,5 +35,5 @@ export function mountInputGroup(host:HTMLElement,initial:InputGroupOptions):Inpu
    if(b){if(end.firstChild!==b||end.childNodes.length!==1)end.replaceChildren(b);if(end.parentNode!==group)group.append(end);}else{end.remove();end.replaceChildren();}
  }
  render();
- return {element:field.element,input:input.input,get value(){return input.value;},start,end,setSegments:segments,focus:()=>input.focus(),update(patch){if(disposed)return;options={...options,...patch};field.update({...options,labelId});input.update({...options,size:undefined,...field.context,onChange:value=>options.onChange?.(value)});render();},destroy(){if(disposed)return;disposed=true;try{input.destroy();}finally{field.destroy();}}};
+ return {element:field.element,input:input.input,get value(){return input.value;},start,end,setSegments:segments,focus:()=>input.focus(),update(patch){if(disposed)return;options={...options,...patch};field.update({...options,labelId});input.update({...patch,size:undefined,...field.context,onChange:changed});options.value=input.value;render();},destroy(){if(disposed)return;disposed=true;try{input.destroy();}finally{field.destroy();}}};
 }

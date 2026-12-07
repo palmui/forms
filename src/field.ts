@@ -66,10 +66,12 @@ export interface InputFieldBinding extends Omit<TextInputBinding,'element'|'upda
 export function mountInputField(host:HTMLElement,initial:InputFieldOptions):InputFieldBinding{
   let options={...initial},disposed=false;
   const field=mountField(host,initial);
-  const control=mountTextInput(field.control,{...options,size:undefined,...field.context,onChange(value){field.update({value});options.onChange?.(value);}});
+  const changed=(value:string)=>{options={...options,value};field.update({value});options.onChange?.(value);};
+  let control:TextInputBinding;
+  try{control=mountTextInput(field.control,{...options,size:undefined,...field.context,onChange:changed});}catch(cause){field.destroy();throw cause;}
   field.update({value:control.value});
   return {element:field.element,input:control.input,leading:control.leading,trailing:control.trailing,get value(){return control.value;},get displayValue(){return control.displayValue;},focus:control.focus,setAdornments:control.setAdornments,
-    update(patch){if(disposed)return;options={...options,...patch};field.update(options);control.update({...options,size:undefined,...field.context,onChange(value){field.update({value});options.onChange?.(value);}});field.update({value:control.value});},
+    update(patch){if(disposed)return;options={...options,...patch};field.update(options);control.update({...patch,size:undefined,...field.context,onChange:changed});options.value=control.value;field.update({value:control.value});},
     destroy(){if(disposed)return;disposed=true;try{control.destroy();}finally{field.destroy();}}
   };
 }
