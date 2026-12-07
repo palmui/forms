@@ -2,13 +2,19 @@
 <form id="form"><label>Plain email <input id="email" type="email" name="email"></label>
 <label>Account <input id="local" type="text"></label><label>Domain <select id="domain"></select></label><input id="address" type="hidden" name="address">
 <div id="otp"><input aria-label="Code 1" maxlength="1" required><input aria-label="Code 2" maxlength="1"><input aria-label="Code 3" maxlength="1"><input aria-label="Code 4" maxlength="1"><input id="code" type="hidden" name="code"></div>
+<label>Phone <input id="phone" type="tel" required></label><label>Country <select id="country"></select></label><input id="phone-value" name="phone" type="hidden">
+<label>Amount <input id="amount" type="text" required></label><input id="amount-value" name="amount" type="hidden"><button id="increase" type="button">Increase</button><button id="decrease" type="button">Decrease</button>
+<label>Password <input id="password" type="password" name="password"></label><button id="toggle" type="button">Show</button>
 <button type="reset">Reset</button></form>
 <script type="module">
-import {mountOtpInput,mountEmailInput} from '../../dist/index.js';
+import {mountOtpInput,mountEmailInput,mountPhoneInput,mountCurrencyInput,mountPasswordInput} from '../../dist/index.js';
 const $=id=>document.getElementById(id);
 window.completed=[];window.edits=[];
 window.email=mountEmailInput({input:$('email'),domains:['example.com','example.net'],onChange:state=>window.edits.push(state.value)});
 window.combined=mountEmailInput({input:$('local'),domain:$('domain'),hidden:$('address'),domains:['example.com','example.net']});
 window.otp=mountOtpInput({inputs:[...$('otp').querySelectorAll('input:not([type=hidden])')],hidden:$('code'),onComplete:value=>window.completed.push(value)});
+window.phone=mountPhoneInput({input:$('phone'),hidden:$('phone-value'),countrySelect:$('country'),country:'US',countries:['US','GB']});
+window.amount=mountCurrencyInput({input:$('amount'),hidden:$('amount-value'),value:12.5,currency:'USD',locale:'en-US',precision:2,min:0,max:100,step:.1,increment:$('increase'),decrement:$('decrease')});
+window.password=mountPasswordInput({input:$('password'),toggle:$('toggle')});
 document.body.dataset.ready='true';
 </script></body></html>

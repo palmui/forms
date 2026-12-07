@@ -21,3 +21,10 @@ export { mountOtpInput } from './otp-dom.js';
 export type { OtpBinding, OtpBindingOptions, OtpState } from './otp-dom.js';
 export { mountEmailInput } from './email-dom.js';
 export type { EmailBinding, EmailBindingOptions, EmailState } from './email-dom.js';
+
+export { mountPhoneInput } from './phone-dom.js';
+export type { PhoneBinding, PhoneBindingOptions } from './phone-dom.js';
+export { mountCurrencyInput } from './currency-dom.js';
+export type { CurrencyBinding, CurrencyBindingOptions, CurrencyState } from './currency-dom.js';
+export { mountPasswordInput } from './password-dom.js';
+export type { PasswordBinding, PasswordBindingOptions } from './password-dom.js';
