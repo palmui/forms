@@ -16,3 +16,8 @@ export type { PasswordAssessment, PasswordAssessmentOptions } from './password-a
 export { createPasswordWorkerEstimator } from './password-worker.js';
 export type { WorkerContext } from './password-worker.js';
 export type { PasswordStrengthContext, PasswordStrengthEstimator, PasswordStrengthScore, PasswordStrengthState, StrengthRequest, StrengthResponse } from './password.types.js';
+
+export { mountOtpInput } from './otp-dom.js';
+export type { OtpBinding, OtpBindingOptions, OtpState } from './otp-dom.js';
+export { mountEmailInput } from './email-dom.js';
+export type { EmailBinding, EmailBindingOptions, EmailState } from './email-dom.js';
