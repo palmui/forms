@@ -71,7 +71,8 @@
     "./password.types": {
       "types": "./dist/password.types.d.ts",
       "import": "./dist/password.types.js"
-    }
+    },
+    "./native.css": "./styles/native.css"
   },
   "sideEffects": [
     "**/*.css"

@@ -1,0 +1,29 @@
+/* Native HTML presentation for callers of the Forms bindings. */
+.palm-ui-native-otp-slot.palm-ui-input {
+  inline-size: 100%; min-inline-size: 0; min-block-size: 0;
+  block-size: auto; aspect-ratio: 1; padding-inline: 0;
+  text-align: center; font-size: var(--palm-font-size-xl);
+  font-variant-numeric: tabular-nums;
+}
+.palm-ui-native-phone-country, .palm-ui-native-email-domain {
+  flex: none; inline-size: auto; max-inline-size: 44%; min-inline-size: 0;
+  font: inherit; text-overflow: ellipsis;
+}
+.palm-ui-phone-input__controls--framed > .palm-ui-native-phone-country,
+.palm-ui-email-input__controls--combined > .palm-ui-native-email-domain {
+  border: 0; border-radius: 0; background: transparent;
+  box-shadow: none; border-inline-end: var(--palm-control-border-width) solid var(--palm-field-border);
+}
+.palm-ui-email-input__controls--combined > .palm-ui-native-email-domain {
+  border-inline-end: 0; border-inline-start: var(--palm-control-border-width) solid var(--palm-field-border);
+}
+.palm-ui-native-stepper {
+  display: inline-flex; align-items: center; gap: var(--palm-space-1);
+  flex-shrink: 0;
+}
+.palm-ui-native-stepper > button { flex-shrink: 0; }
+.palm-ui-native-stepper[data-layout="stacked"] { flex-direction: column; gap: 0; }
+.palm-ui-native-stepper[data-layout="stacked"] > button { min-block-size: 0; block-size: calc(var(--palm-field-control-height, var(--palm-control-height)) / 2 - var(--palm-control-border-width)); }
+@media (forced-colors: active) {
+  .palm-ui-native-phone-country, .palm-ui-native-email-domain { border-color: CanvasText; }
+}
