@@ -1,5 +1,5 @@
 import { createCleanupScope, createStore, listenFormReset, listenToViewport, observeAnchorVisibility, viewportBounds, type ReadableStore } from '@palmui/core';
-import { claim, on } from './dom-lifecycle.js';
+import { claim, on, createResetGuard } from './dom-lifecycle.js';
 import { cleanTag, createTagInputRules, tagInputLabels, tagSeparator, type TagInputRuleOptions, type TagInputLabels, type TagInputBackspace, type TagInputSuggestion, type TagRejection } from './tag-input.js';
 
 export interface TagBindingOptions extends TagInputRuleOptions {
@@ -59,7 +59,7 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
   const joiner = (delimiters.find(Boolean) ?? ',') + ' ';
   let values = baseline, draft = '', issue = '', status = '', editingIndex: number | null = null;
   let requested = false, expanded = false, active = -1, composing = false, disposed = false, rendering = false;
-  let rows: TagInputSuggestion[] = [], editor: HTMLInputElement | undefined;
+  let rows: TagInputSuggestion[] = [], editor: HTMLInputElement | undefined, editDraft = '';
   let renderedValues: readonly string[] | undefined, renderedEditing: number | null = null;
   let renderedOptions: readonly TagInputSuggestion[] = [], renderedHidden: readonly string[] | undefined;
   let chipNodes: HTMLElement[] = [], removeButtons: HTMLButtonElement[] = [];
@@ -131,7 +131,7 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
         const chip = make('span', 'palm-ui-tag-input__chip'); chip.dataset.chipIndex = String(index);
         if (editingIndex === index) {
           const edit = make('input', 'palm-ui-tag-input__editor');
-          edit.type = 'text'; edit.value = value; edit.setAttribute('aria-label', message('edit', rules.display(value)));
+          edit.type = 'text'; edit.value = editDraft; edit.setAttribute('aria-label', message('edit', rules.display(value)));
           chip.append(edit); editor = edit;
         } else {
           const text = make('span', 'palm-ui-tag-input__label');
@@ -242,6 +242,7 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
   }
   function commit(entries: readonly string[], remainder = ''): boolean {
     if (!canEdit() || disposed) return false;
+    resetGuard.invalidate();
     const result = rules.append(entries, values);
     const last = result.rejections.at(-1);
     issue = last ? last.detail || message(last.reason, last.value) : '';
@@ -260,6 +261,7 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
   }
   function readDraft(split: boolean) {
     if (disposed || !canEdit()) { sync(); return; }
+    resetGuard.invalidate();
     if (input.value === draft) return;
     draft = input.value; issue = ''; active = -1;
     const parts = split && separator ? draft.split(separator) : [draft];
@@ -292,6 +294,7 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
   function remove(index: number, returnFocus: 'tag' | 'input' | 'none' = 'input') {
     const value = values[index];
     if (disposed || locked() || value === undefined) return;
+    resetGuard.invalidate();
     editingIndex = null; replaceValues(values.filter((_, i) => i !== index));
     issue = ''; status = message('removed', rules.display(value));
     requested = false; active = -1; sync(true);
@@ -302,12 +305,15 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
   }
   function startEdit(index: number) {
     if (disposed || locked() || options.editable === false || values[index] === undefined) return;
+    resetGuard.invalidate();
+    editDraft = values[index]!;
     requested = false; active = -1; editingIndex = index; issue = ''; sync();
     if (!disposed) { editor?.focus({ preventScroll:true }); editor?.select(); }
   }
   function cancelEdit(returnFocus = false) {
     const index = editingIndex;
     if (index === null || disposed) return;
+    resetGuard.invalidate();
     editingIndex = null; issue = ''; sync();
     if (returnFocus && !disposed) focusTag(index);
   }
@@ -315,6 +321,7 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
     const index = editingIndex, text = editor?.value;
     if (index === null || text === undefined || locked() || disposed) return;
     if (!cleanTag(text)) { remove(index, 'tag'); return; }
+    resetGuard.invalidate();
     const result = rules.candidate(text, values.filter((_, i) => i !== index));
     if (!result.accepted) {
       issue = result.rejection.detail || message(result.rejection.reason, result.rejection.value);
@@ -382,6 +389,7 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
   }
   function clear() {
     if (locked() || disposed) return;
+    resetGuard.invalidate();
     composing = false; editingIndex = null; draft = ''; issue = ''; status = message('cleared');
     requested = false; active = -1; replaceValues([]); sync(true); focus({ preventScroll:true });
   }
@@ -390,11 +398,16 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
     composing = false; editingIndex = null; draft = ''; issue = ''; status = ''; requested = false; active = -1;
     replaceValues(next); sync(notify);
   }
+  const resetGuard = createResetGuard(() => reset(baseline, true), () => {
+    if (disposed) return;
+    sync();
+    if (editor && editor.value !== editDraft) editor.value = editDraft;
+  });
   try {
     claim(scope, [host]); scope.add(store.destroy); host.append(field); scope.add(() => field.remove());
     on(scope, input, 'focus', show); on(scope, input, 'click', show);
     on(scope, input, 'input', event => { if (!composing && !(event as InputEvent).isComposing) readDraft(options.addOnPaste !== false || (event as InputEvent).inputType !== 'insertFromPaste'); });
-    on(scope, input, 'compositionstart', () => { composing = canEdit(); });
+    on(scope, input, 'compositionstart', () => { composing = canEdit(); if (composing) resetGuard.invalidate(); });
     on(scope, input, 'compositionend', () => { const was = composing; composing = false; if (was) readDraft(true); else sync(); });
     on(scope, input, 'paste', event => {
       if (options.addOnPaste === false || !canEdit() || !pasteSeparator || composing) return;
@@ -413,7 +426,11 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
     });
     on(scope, box, 'dblclick', event => { const i = indexAt(event, '[data-edit-index]', 'editIndex'); if (i >= 0) startEdit(i); });
     on(scope, box, 'pointerup', event => { if (event.pointerType === 'touch') { const i = indexAt(event, '[data-edit-index]', 'editIndex'); if (i >= 0) startEdit(i); } });
-    on(scope, box, 'input', event => { if (event.target === editor && issue) { issue = ''; sync(); } });
+    on(scope, box, 'input', event => {
+      if (!editor || event.target !== editor) return;
+      resetGuard.invalidate(); editDraft = editor.value;
+      if (issue) { issue = ''; sync(); }
+    });
     on(scope, box, 'focusout', event => {
       if (rendering || disposed) return;
       if (event.target === editor) cancelEdit();
@@ -427,7 +444,7 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
     on(scope, popup, 'click', event => { const i = indexAt(event, '[data-option-index]', 'optionIndex'); if (i >= 0) choose(i); });
     const outside = (event: Event) => { if (expanded && !event.composedPath().includes(field)) close(); };
     doc.addEventListener('pointerdown', outside, true); scope.add(() => doc.removeEventListener('pointerdown', outside, true));
-    scope.add(listenFormReset(input, () => reset(baseline, true)));
+    scope.add(listenFormReset(input, resetGuard));
     scope.add(listenToViewport(view, position, event => { if (!event.composedPath().includes(popup)) position(); }, position));
     scope.add(observeAnchorVisibility(box, () => { if (expanded) close(); }));
     if (view.ResizeObserver) {
@@ -437,7 +454,7 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
   } catch (error) { scope.dispose(); throw error; }
   return {
     input, getSnapshot:store.getSnapshot, subscribe:store.subscribe, focus,
-    setValue(next) { if (!disposed && !equal(next, values)) reset(next, false); },
+    setValue(next) { if (disposed) return; resetGuard.invalidate(); if (!equal(next, values)) reset(next, false); else sync(); },
     destroy() { if (disposed) return; disposed = true; scope.dispose(); },
   };
 }

@@ -257,3 +257,37 @@ test('native password generates local IDs and restores original attributes in sh
  });
  expect(result).toEqual(Array.from({length:2},()=>({local:true,controls:true,visible:true,restored:true})));
 });
+
+test('native tag reset preserves newer selections and drafts',async({page})=>{
+ const result=await page.evaluate(async()=>{
+   const form=document.querySelector('#form'),tags=window.tags,tick=()=>new Promise(resolve=>setTimeout(resolve,30));
+   const read=()=>({values:tags.getSnapshot().values,draft:tags.input.value,serialized:new FormData(form).getAll('tags')});
+   form.reset();tags.setValue(['new']);await tick();const afterUpdate=read();
+   form.addEventListener('reset',()=>tags.setValue(['other']),{once:true});
+   form.reset();await tick();const duringReset=read();
+   form.reset();tags.setValue(['other']);await tick();const sameValue=read();
+   form.reset();tags.input.value='draft';tags.input.dispatchEvent(new InputEvent('input',{bubbles:true}));await tick();const afterEdit=read();
+   form.reset();await tick();const reset=read();
+   return {afterUpdate,duringReset,sameValue,afterEdit,reset};
+ });
+ expect(result).toEqual({afterUpdate:{values:['new'],draft:'',serialized:['new']},duringReset:{values:['other'],draft:'',serialized:['other']},sameValue:{values:['other'],draft:'',serialized:['other']},afterEdit:{values:['other'],draft:'draft',serialized:['other']},reset:{values:['Café'],draft:'',serialized:['Café']}});
+});
+
+test('low-level number binding ignores resets superseded by newer controller writes',async({page})=>{
+ const result=await page.evaluate(async()=>{
+   const {createNumberController,mountNumberInput}=await import('/dist/index.js');
+   const form=document.createElement('form'),input=document.createElement('input');input.name='number';form.append(input);document.body.append(form);
+   const controller=createNumberController({value:1}),binding=mountNumberInput(input,controller);
+   const tick=()=>new Promise(resolve=>setTimeout(resolve,30));
+   const read=()=>[controller.getSnapshot().value,input.value,new FormData(form).get('number')];
+   try{
+     form.reset();controller.setValue(2);await tick();const afterUpdate=read();
+     form.addEventListener('reset',()=>controller.setValue(3),{once:true});form.reset();await tick();const duringReset=read();
+     form.reset();controller.setValue(3);await tick();const sameValue=read();
+     form.reset();input.value='bad';input.dispatchEvent(new InputEvent('input',{bubbles:true}));await tick();const draft=read();
+     form.reset();await tick();const reset=read();
+     return {afterUpdate,duringReset,sameValue,draft,reset};
+   }finally{binding.destroy();controller.destroy();form.remove();}
+ });
+ expect(result).toEqual({afterUpdate:[2,'2','2'],duringReset:[3,'3','3'],sameValue:[3,'3','3'],draft:[3,'bad','bad'],reset:[1,'1','1']});
+});

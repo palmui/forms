@@ -1,5 +1,6 @@
 import { createStore, listenFormReset, createCleanupScope, type ReadableStore } from '@palmui/core';
 import { clampNumber, finiteNumber, parseNumber, stepNumber } from './number.js';
+import { createResetGuard } from './dom-lifecycle.js';
 
 export interface NumberOptions {
   value?: number | null | undefined;
@@ -26,11 +27,12 @@ export interface NumberController extends ReadableStore<NumberState> {
   reset(): void;
   destroy(): void;
 }
+const numberRevisions = new WeakMap<NumberController, () => number>();
 const display = (value: number | null) => value === null ? '' : String(value);
 export function createNumberController(initial: NumberOptions = {}): NumberController {
   let options = { ...initial };
   const baseline = finiteNumber(initial.value);
-  let disposed = false;
+  let disposed = false, revision = 0;
   function bounds() {
     const min = finiteNumber(options.min) ?? undefined;
     const max = finiteNumber(options.max) ?? undefined;
@@ -48,6 +50,7 @@ export function createNumberController(initial: NumberOptions = {}): NumberContr
   function blocked() { return disposed || options.disabled || options.readonly || bounds().invalid; }
   function publish(value: number | null, draft: string, notify: boolean) {
     if (disposed) return;
+    revision++;
     const previous = store.getSnapshot();
     const next = state(value, draft);
     if (Object.is(previous.value, next.value) && previous.draft === next.draft && previous.error === next.error) return;
@@ -55,7 +58,7 @@ export function createNumberController(initial: NumberOptions = {}): NumberContr
     if (notify && !Object.is(previous.value, next.value) && !disposed && store.getSnapshot() === next) options.onChange?.(next.value);
   }
   function setValue(value: number | null) { const next = finiteNumber(value); publish(next, display(next), false); }
-  return {
+  const controller: NumberController = {
     getSnapshot: store.getSnapshot, subscribe: store.subscribe,
     configure(next) {
       if (disposed) return;
@@ -89,6 +92,8 @@ export function createNumberController(initial: NumberOptions = {}): NumberContr
     reset() { publish(baseline, display(baseline), true); },
     destroy() { if (!disposed) { disposed = true; store.destroy(); } },
   };
+  numberRevisions.set(controller, () => revision);
+  return controller;
 }
 
 export interface NumberBinding { readonly controller: NumberController; destroy(): void }
@@ -111,18 +116,26 @@ export function mountNumberInput(input: HTMLInputElement, controller: NumberCont
     input.addEventListener(name, callback);
     scope.add(() => input.removeEventListener(name, callback));
   }
+  const resetGuard = createResetGuard(() => { composing = false; controller.reset(); sync(); }, sync);
   try {
     input.setAttribute('role', 'spinbutton');
     scope.add(() => { for (const [name, value] of previous) { if (value === null) input.removeAttribute(name); else input.setAttribute(name, value); } input.setCustomValidity(previousValidity); });
     scope.add(controller.subscribe(sync));
-    scope.add(listenFormReset(input, () => { composing = false; controller.reset(); sync(); }));
-    on('compositionstart', () => { composing = true; });
-    on('compositionend', () => { composing = false; controller.edit(input.value); sync(); });
-    on('input', event => { if (!composing && !(event as InputEvent).isComposing) { controller.edit(input.value); sync(); } });
+    scope.add(listenFormReset(input, { capture() {
+      const snapshot = controller.getSnapshot(), revision = numberRevisions.get(controller)?.();
+      const reset = resetGuard.capture();
+      return () => {
+        if (controller.getSnapshot() !== snapshot || numberRevisions.get(controller)?.() !== revision) sync();
+        else reset();
+      };
+    } }));
+    on('compositionstart', () => { composing = true; resetGuard.invalidate(); });
+    on('compositionend', () => { composing = false; resetGuard.invalidate(); controller.edit(input.value); sync(); });
+    on('input', event => { if (!composing && !(event as InputEvent).isComposing) { resetGuard.invalidate(); controller.edit(input.value); sync(); } });
     on('blur', () => { composing = false; controller.commit(); sync(); });
     on('keydown', event => {
       if (event.defaultPrevented || event.isComposing || composing || input.disabled || input.readOnly || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); controller.step(event.key === 'ArrowUp' ? 1 : -1); sync(); }
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); resetGuard.invalidate(); controller.step(event.key === 'ArrowUp' ? 1 : -1); sync(); }
     });
     sync();
   } catch (error) { scope.dispose(); throw error; }
