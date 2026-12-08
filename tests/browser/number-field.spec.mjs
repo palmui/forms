@@ -21,3 +21,30 @@ test('layout changes preserve input identity; holding repeats and releasing stop
  const before=await page.evaluate(()=>window.api.events.length);await page.evaluate(()=>window.api.field.update({value:3}));await expect(input).toHaveValue('3');expect(await page.evaluate(()=>window.api.events.length)).toBe(before);
  await page.evaluate(()=>{window.api.field.destroy();window.api.field.destroy();});await expect(input).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
 });
+
+test('throwing repeat callbacks release captured pointer and window listeners',async({page})=>{
+ await page.clock.install();
+ const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ const baseline=await page.evaluate(async()=>{
+   const {bindPressRepeat}=await import('/dist/index.js');
+   const button=document.createElement('button');button.textContent='Repeat test';document.body.append(button);
+   let calls=0;
+   window.repeatTest={button,binding:bindPressRepeat(button,{disabled:()=>false,repeat:()=>true,step(){calls++;if(calls===2)throw Error('repeat failure');}}),calls:()=>calls};
+   const original=window.removeEventListener,removed=[];
+   window.removeEventListener=function(type,...args){if(['pointerup','pointercancel','pointermove','blur'].includes(type))removed.push(type);return original.call(this,type,...args);};
+   window.repeatRemoved=removed;
+   window.restoreRepeatListeners=()=>{window.removeEventListener=original;};
+   return calls;
+ });
+ expect(baseline).toBe(0);
+ try{
+   const button=page.getByRole('button',{name:'Repeat test'});await button.hover();await page.mouse.down();
+   await page.clock.runFor(450);
+   expect(await page.evaluate(()=>window.repeatTest.calls())).toBe(2);
+   expect(await page.evaluate(()=>[...window.repeatRemoved].sort())).toEqual(['blur','pointercancel','pointermove','pointerup']);
+   await page.clock.runFor(1000);
+   expect(await page.evaluate(()=>window.repeatTest.calls())).toBe(2);
+   expect(errors).toContain('repeat failure');
+   await page.mouse.up();
+ }finally{await page.evaluate(()=>{window.restoreRepeatListeners();window.repeatTest.binding.destroy();window.repeatTest.button.remove();});}
+});

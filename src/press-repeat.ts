@@ -17,12 +17,21 @@ export function bindPressRepeat(button:HTMLButtonElement,options:PressRepeatOpti
     if(timer!==undefined)view!.clearTimeout(timer);
     timer=undefined;const previous=active;active=undefined;previous?.dispose();
   }
-  function schedule(delay:number){
+  function schedule(delay:number,session:NonNullable<typeof active>){
     timer=view!.setTimeout(()=>{
       timer=undefined;
-      if(!active||blocked()||!options.repeat()||!button.isConnected){stop();return;}
-      options.step();ticks++;
-      if(active&&!blocked())schedule(Math.max(50,110-ticks*5));else stop();
+      if(active!==session)return;
+      try{
+        if(blocked()||!options.repeat()||!button.isConnected){if(active===session)stop();return;}
+        options.step();
+        if(active!==session)return;
+        ticks++;
+        if(!blocked()&&active===session)schedule(Math.max(50,110-ticks*5),session);
+        else if(active===session)stop();
+      }catch(error){
+        if(active===session)stop();
+        throw error;
+      }
     },delay);
   }
   function down(event:PointerEvent){
@@ -42,7 +51,7 @@ export function bindPressRepeat(button:HTMLButtonElement,options:PressRepeatOpti
     view!.addEventListener('pointerup',end,true);view!.addEventListener('pointercancel',end,true);view!.addEventListener('pointermove',move,true);view!.addEventListener('blur',stop);
     button.ownerDocument.addEventListener('visibilitychange',visibility);
     session.add(()=>{view!.removeEventListener('pointerup',end,true);view!.removeEventListener('pointercancel',end,true);view!.removeEventListener('pointermove',move,true);view!.removeEventListener('blur',stop);button.ownerDocument.removeEventListener('visibilitychange',visibility);if(button.hasPointerCapture(event.pointerId))button.releasePointerCapture(event.pointerId);});
-    try{options.step();if(active&&!blocked())schedule(400);else stop();}catch(cause){stop();throw cause;}
+    try{options.step();if(active===session&&!blocked()&&active===session)schedule(400,session);else if(active===session)stop();}catch(cause){if(active===session)stop();throw cause;}
   }
   function click(event:MouseEvent){
     if(event.detail&&suppressClick){suppressClick=false;return;}
