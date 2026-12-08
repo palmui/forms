@@ -316,3 +316,27 @@ for (const mode of ['open','closed']) {
   expect(result).toEqual({opened:true,inputInside:true,popupInside:true,selected:'Case@example.com',closed:true,siblingClosed:true,documentClosed:true,chosen:['Case@example.com']});
  });
 }
+
+for (const mode of ['open','closed']) {
+ test('native tag suggestions accept pointer interaction inside '+mode+' shadow roots',async({page})=>{
+  const result=await page.evaluate(mode=>{
+   const outer=document.createElement('div');document.body.prepend(outer);
+   const inner=document.createElement('div');outer.attachShadow({mode:'closed'}).append(inner);
+   const tree=inner.attachShadow({mode}),host=document.createElement('div'),sibling=document.createElement('button');
+   tree.append(host,sibling);const binding=window.mountTagInput(host,{suggestions:['Alpha','Beta'],addOnBlur:false});
+   const input=binding.input,open=()=>input.getAttribute('aria-expanded')==='true';
+   const pointer=target=>target.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,composed:true,cancelable:true}));
+   const type=value=>{input.value=value;input.dispatchEvent(new InputEvent('input',{bubbles:true}));};
+   try{
+    input.focus();type('Al');const opened=open();
+    pointer(input);const inputInside=open();
+    const row=host.querySelector('[data-option-index]');pointer(row);const popupInside=open();
+    row.click();const selected=binding.getSnapshot().values;
+    type('Be');const reopened=open();pointer(sibling);const siblingClosed=!open();
+    type('B');const openedAgain=open();pointer(document.body);const documentClosed=!open();
+    return {opened,inputInside,popupInside,selected,reopened,siblingClosed,openedAgain,documentClosed};
+   }finally{binding.destroy();outer.remove();}
+  },mode);
+  expect(result).toEqual({opened:true,inputInside:true,popupInside:true,selected:['Alpha'],reopened:true,siblingClosed:true,openedAgain:true,documentClosed:true});
+ });
+}

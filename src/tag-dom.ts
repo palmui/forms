@@ -1,4 +1,4 @@
-import { createCleanupScope, createStore, listenFormReset, listenToViewport, observeAnchorVisibility, viewportBounds, type ReadableStore } from '@palmui/core';
+import { createCleanupScope, createStore, listenFormReset, listenOutsideInteraction, listenToViewport, observeAnchorVisibility, viewportBounds, type ReadableStore } from '@palmui/core';
 import { claim, on, createResetGuard } from './dom-lifecycle.js';
 import { cleanTag, createTagInputRules, tagInputLabels, tagSeparator, type TagInputRuleOptions, type TagInputLabels, type TagInputBackspace, type TagInputSuggestion, type TagRejection } from './tag-input.js';
 
@@ -442,8 +442,7 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
     on(scope, clearButton, 'click', clear);
     on(scope, popup, 'mousedown', event => { if (indexAt(event, '[data-option-index]', 'optionIndex') >= 0) event.preventDefault(); });
     on(scope, popup, 'click', event => { const i = indexAt(event, '[data-option-index]', 'optionIndex'); if (i >= 0) choose(i); });
-    const outside = (event: Event) => { if (expanded && !event.composedPath().includes(field)) close(); };
-    doc.addEventListener('pointerdown', outside, true); scope.add(() => doc.removeEventListener('pointerdown', outside, true));
+    scope.add(listenOutsideInteraction([field], () => { if (expanded) close(); }, false));
     scope.add(listenFormReset(input, resetGuard));
     scope.add(listenToViewport(view, position, event => { if (!event.composedPath().includes(popup)) position(); }, position));
     scope.add(observeAnchorVisibility(box, () => { if (expanded) close(); }));
