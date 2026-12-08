@@ -16,15 +16,15 @@
 .palm-ui-email-input__prefix img { inline-size: var(--palm-space-5); block-size: var(--palm-space-4); object-fit: contain; }
 .palm-ui-email-input__domain { flex: 0 1 auto; max-inline-size: 58%; min-inline-size: 0; }
 .palm-ui-email-input__domain .palm-ui-selectbox { --palm-field-control-height: var(--palm-email-input-control-height); }
-.palm-ui-email-input__domain .palm-ui-alternative-select-trigger { min-block-size: var(--palm-email-input-control-height); block-size: 100%; }
+.palm-ui-email-input__domain .palm-ui-typeahead-select-trigger { min-block-size: var(--palm-email-input-control-height); block-size: 100%; }
 .palm-ui-email-input .palm-ui-email-input__controls--combined .palm-ui-email-input__entry { min-block-size: 0; border: 0; border-radius: 0; background: transparent; }
-.palm-ui-email-input .palm-ui-email-input__controls--combined .palm-ui-email-input__domain :is(.palm-ui-selectbox-trigger, .palm-ui-alternative-select-trigger) { min-block-size: calc(var(--palm-email-input-control-height) - var(--palm-control-border-width) * 2); border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.palm-ui-email-input .palm-ui-email-input__controls--combined .palm-ui-email-input__domain :is(.palm-ui-selectbox-trigger, .palm-ui-typeahead-select-trigger) { min-block-size: calc(var(--palm-email-input-control-height) - var(--palm-control-border-width) * 2); border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .palm-ui-email-input__controls--combined > .palm-ui-email-input__domain { position: relative; }
 .palm-ui-email-input__controls--combined > .palm-ui-email-input__domain::before { content: ''; position: absolute; z-index: 1; inset-inline-start: 0; inset-block: 0; margin-block: auto; transform: translateX(var(--palm-control-divider-offset, 0px)); inline-size: var(--palm-control-border-width); block-size: var(--palm-space-5); background: var(--palm-email-input-divider); pointer-events: none; }
 .palm-ui-email-input[data-invalid="true"] :is(.palm-ui-email-input__entry, .palm-ui-email-input__controls--combined) { border-color: var(--palm-field-invalid); }
 .palm-ui-email-input[data-disabled] { opacity: .65; }
 .palm-ui-email-input[data-disabled] :is(.palm-ui-email-input__entry, .palm-ui-email-input__controls--combined) { background: var(--palm-field-appearance-disabled-background, var(--palm-field-disabled)); }
-.palm-ui-email-input[data-disabled] :is(.palm-ui-input, .palm-ui-alternative-select-trigger) { opacity: 1; }
+.palm-ui-email-input[data-disabled] :is(.palm-ui-input, .palm-ui-typeahead-select-trigger) { opacity: 1; }
 .palm-ui-email-input__sr-only { position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .palm-ui-email-input[data-local-part-align="end"] .palm-ui-email-input__text { text-align: end; }
 .palm-ui-email-input__suggestions-host { display: contents; }
