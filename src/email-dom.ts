@@ -37,6 +37,7 @@ export function mountEmailInput(options:EmailBindingOptions):EmailBinding{
   }
   const store=createStore<EmailState>(make(baseline));
   function sync(){
+    if(disposed)return;
     const state=store.getSnapshot(),display=combined?state.localPart:state.value;
     if(!editing?.composing&&input.value!==display)input.value=display;
     if(hidden){hidden.value=state.value;hidden.disabled=input.matches(':disabled');}
@@ -55,7 +56,7 @@ export function mountEmailInput(options:EmailBindingOptions):EmailBinding{
     if(disposed)return;
     const previous=store.getSnapshot(),next=make(value);
     if(next.value!==previous.value||next.domain!==previous.domain||next.valid!==previous.valid)store.setSnapshot(next);
-    sync();if(notify&&next.value!==previous.value&&!disposed)options.onChange?.(next);
+    sync();if(notify&&next.value!==previous.value&&!disposed&&store.getSnapshot()===next)options.onChange?.(next);
   }
   function external(value:string,notify=false){
     editing?.cancel();const parts=emailParts(value);

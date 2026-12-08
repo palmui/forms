@@ -52,7 +52,7 @@ export function createNumberController(initial: NumberOptions = {}): NumberContr
     const next = state(value, draft);
     if (Object.is(previous.value, next.value) && previous.draft === next.draft && previous.error === next.error) return;
     store.setSnapshot(next);
-    if (notify && !Object.is(previous.value, next.value) && !disposed) options.onChange?.(next.value);
+    if (notify && !Object.is(previous.value, next.value) && !disposed && store.getSnapshot() === next) options.onChange?.(next.value);
   }
   function setValue(value: number | null) { const next = finiteNumber(value); publish(next, display(next), false); }
   return {
@@ -98,7 +98,9 @@ export function mountNumberInput(input: HTMLInputElement, controller: NumberCont
   const scope = createCleanupScope();
   let composing = false;
   const previous = ['role', 'aria-valuemin', 'aria-valuemax', 'aria-valuenow'].map(name => [name, input.getAttribute(name)] as const);
+  const previousValidity = input.validity.customError ? input.validationMessage : '';
   function sync() {
+    if (scope.disposed) return;
     const state = controller.getSnapshot();
     if (!composing && input.value !== state.draft) input.value = state.draft;
     if (state.value === null) input.removeAttribute('aria-valuenow');
@@ -111,7 +113,7 @@ export function mountNumberInput(input: HTMLInputElement, controller: NumberCont
   }
   try {
     input.setAttribute('role', 'spinbutton');
-    scope.add(() => { for (const [name, value] of previous) { if (value === null) input.removeAttribute(name); else input.setAttribute(name, value); } input.setCustomValidity(''); });
+    scope.add(() => { for (const [name, value] of previous) { if (value === null) input.removeAttribute(name); else input.setAttribute(name, value); } input.setCustomValidity(previousValidity); });
     scope.add(controller.subscribe(sync));
     scope.add(listenFormReset(input, () => { composing = false; controller.reset(); sync(); }));
     on('compositionstart', () => { composing = true; });

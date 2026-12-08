@@ -173,3 +173,22 @@ test('themed email suggestions preserve case, keyboard focus and clean up their 
  const restored=page.locator('#styled-email');await expect(restored).toHaveAttribute('type','email');await expect(restored).not.toHaveAttribute('role');
  await expect(restored).toHaveAttribute('aria-describedby','keep-description');await expect(list).toHaveCount(0);
 });
+
+test('email and OTP subscribers may dispose bindings during edit without overwriting restored validity',async({page})=>{
+ const result=await page.evaluate(()=>{
+   const input=document.createElement('input'),domain=document.createElement('select'),hidden=document.createElement('input');
+   input.type='text';hidden.type='hidden';domain.add(new Option('Original','original.org'));input.setCustomValidity('original email validity');
+   document.getElementById('form').append(input,domain,hidden);
+   const email=window.mountEmailInput({input,domain,hidden,domains:['example.com']});
+   email.subscribe(()=>email.destroy());
+   input.value='Case';input.dispatchEvent(new Event('input',{bubbles:true}));
+   window.otp.destroy();
+   const slots=[...document.querySelectorAll('#otp input:not([type=hidden])')],code=document.getElementById('code');
+   slots[0].setCustomValidity('original otp validity');
+   const otp=window.mountOtpInput({inputs:slots,hidden:code,value:'',required:true});
+   otp.subscribe(()=>otp.destroy());
+   slots[0].value='1';slots[0].dispatchEvent(new Event('input',{bubbles:true}));
+   return {domain:domain.value,emailValidity:input.validationMessage,otpValidity:slots[0].validationMessage};
+ });
+ expect(result).toEqual({domain:'original.org',emailValidity:'original email validity',otpValidity:'original otp validity'});
+});

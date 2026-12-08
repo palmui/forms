@@ -53,7 +53,7 @@ export function mountPhoneInput(options:PhoneBindingOptions):PhoneBinding{
     const previous=store.getSnapshot();
     if(Object.keys(next).some(key=>next[key as keyof PhoneInputState]!==previous[key as keyof PhoneInputState]))store.setSnapshot(Object.freeze(next));
     sync();
-    if(notify&&!disposed&&(previous.value!==next.value||previous.country!==next.country))options.onChange?.(next);
+    if(notify&&!disposed&&store.getSnapshot()===next&&(previous.value!==next.value||previous.country!==next.country))options.onChange?.(next);
   }
   function adopt(raw:string,mask=false,notify=false,caret?:number){
     if(disposed)return;

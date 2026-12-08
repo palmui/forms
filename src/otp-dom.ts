@@ -36,6 +36,7 @@ export function mountOtpInput(options:OtpBindingOptions):OtpBinding {
   }
   const store=createStore<OtpState>(state(normalizeOtp(baseline,length,type)));
   function sync(){
+    if(disposed)return;
     const next=store.getSnapshot();
     inputs.forEach((input,i)=>{if(!composing.has(i)&&input.value!==next.slots[i])input.value=next.slots[i]??'';});
     hidden.value=next.value;hidden.disabled=first!.matches(':disabled');
@@ -47,7 +48,7 @@ export function mountOtpInput(options:OtpBindingOptions):OtpBinding {
     const changed=next.slots.some((char,i)=>char!==previous.slots[i]);
     if(changed||next.valid!==previous.valid)store.setSnapshot(next);
     sync();
-    if(notify&&previous.value!==next.value&&!disposed){
+    if(notify&&previous.value!==next.value&&!disposed&&store.getSnapshot()===next){
       options.onChange?.(next.value);
       if(complete&&next.complete&&store.getSnapshot().value===next.value&&!disposed)options.onComplete?.(next.value);
     }

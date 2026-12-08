@@ -67,7 +67,7 @@ export function mountCurrencyInput(options:CurrencyBindingOptions):CurrencyBindi
     if(disposed)return;
     const previous=store.getSnapshot(),next=state(value,draft);
     if(previous.value!==next.value||previous.draft!==next.draft||previous.error!==next.error)store.setSnapshot(next);
-    sync();if(notify&&previous.value!==next.value&&!disposed)options.onChange?.(next.value);
+    sync();if(notify&&previous.value!==next.value&&!disposed&&store.getSnapshot()===next)options.onChange?.(next.value);
   }
   function display(value:number|null,notify=false){publish(value,formatCurrencyNumber(value,format,focused),notify);}
   function setValue(value:number|null){if(disposed)return;editing?.cancel();display(normalizeCurrencyNumber(value,format));}
