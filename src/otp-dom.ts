@@ -63,7 +63,11 @@ export function mountOtpInput(options:OtpBindingOptions):OtpBinding {
     const result=editOtp(store.getSnapshot().slots,raw,index,type);
     if(!result){sync();return;}
     publish(result.slots,true,true);
-    if(!disposed){focus(result.focusIndex);atEnd=result.atEnd;}
+    // Consumer callbacks may replace the code, disable the field or dispose
+    // the binding. Do not apply a stale edit's focus/terminal state afterwards.
+    if(!disposed&&!unavailable()&&result.slots.every((char,i)=>store.getSnapshot().slots[i]===char)){
+      focus(result.focusIndex);atEnd=result.atEnd;
+    }
   }
   function key(event:KeyboardEvent,index:number){
     if(event.defaultPrevented||event.isComposing||composing.has(index)||event.ctrlKey||event.metaKey||event.altKey)return;

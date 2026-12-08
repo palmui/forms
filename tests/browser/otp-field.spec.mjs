@@ -25,3 +25,18 @@ test('length changes preserve focus, original reset baseline and silent external
  await page.evaluate(()=>window.api.field.update({disabled:true}));await expect(inputs.nth(0)).toBeDisabled();
  await page.evaluate(()=>{window.api.field.destroy();window.api.field.destroy()});await expect(group).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
 });
+
+
+test('a synchronous completion callback can replace the OTP without locking the last slot',async({page})=>{
+ const inputs=page.locator('.palm-ui-otp-input__native');
+ await page.evaluate(()=>{
+   window.api.field.update({value:''});
+   window.api.onCompletion(value=>{if(value==='1234')window.api.field.update({value:'123'})});
+ });
+ await inputs.first().click();await page.keyboard.type('1234');
+ await expect(inputs.last()).toHaveValue('');
+ await expect(inputs.last()).toBeFocused();
+ await page.keyboard.type('5');
+ await expect.poll(()=>page.evaluate(()=>window.api.field.value)).toBe('1235');
+ expect(await page.evaluate(()=>window.api.complete)).toEqual(['1234','1235']);
+});
