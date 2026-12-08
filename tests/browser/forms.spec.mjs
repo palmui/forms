@@ -131,3 +131,23 @@ test('currency hold uses exact steps, stops at bound and cancels on release or d
  await page.mouse.up();const released=await input.inputValue();await page.clock.runFor(1000);await expect(input).toHaveValue(released);
  await plus.hover();await page.mouse.down();await page.evaluate(()=>window.amount.destroy());const editor=page.locator('#amount'),destroyed=await editor.inputValue();await expect(editor).not.toHaveAttribute('role');await page.clock.runFor(1200);await page.mouse.up();await expect(editor).toHaveValue(destroyed);
 });
+
+test('composed email accepts an independent custom domain picker without a native select',async({page})=>{
+ await page.evaluate(()=>{
+   const input=document.createElement('input'),hidden=document.createElement('input');
+   input.id='custom-email';input.type='text';hidden.id='custom-address';hidden.type='hidden';hidden.name='custom-address';
+   document.querySelector('#form').append(input,hidden);
+   window.custom=window.mountEmailInput({input,hidden,composed:true,value:'Case@example.com',domains:['example.com','example.net']});
+ });
+ const local=page.locator('#custom-email'),hidden=page.locator('#custom-address');
+ await expect(local).toHaveValue('Case');await expect(hidden).toHaveValue('Case@example.com');
+ await page.evaluate(()=>window.custom.setDomain('@EXAMPLE.NET'));
+ await expect(hidden).toHaveValue('Case@example.net');
+ await local.fill('Other@example.org');await expect(local).toHaveValue('Other');await expect(hidden).toHaveValue('Other@example.org');
+ await local.fill('');await page.evaluate(()=>window.custom.setDomain('example.net'));await expect(hidden).toHaveValue('');
+ await local.fill('New');await expect(hidden).toHaveValue('New@example.net');
+ await page.getByRole('button',{name:'Reset'}).click();await expect(hidden).toHaveValue('Case@example.com');
+ expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('custom-address'))).toBe('Case@example.com');
+ await page.evaluate(()=>{window.custom.destroy();window.custom.destroy();});
+ await expect(local).not.toHaveAttribute('list');
+});

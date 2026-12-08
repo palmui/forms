@@ -19,5 +19,6 @@ window.password=mountPasswordInput({input:$('password'),toggle:$('toggle')});
 window.tagRejections=[];window.tagChanges=[];
 window.tags=mountTagInput($('tags-host'),{label:'Tags',name:'tags',value:['Café'],suggestions:['Café','TypeScript',{value:'blocked',disabled:true}],max:3,clearable:true,required:true,onReject:r=>window.tagRejections.push(r),onChange:v=>window.tagChanges.push(v)});
 window.mountTagInput=mountTagInput;
+window.mountEmailInput=mountEmailInput;
 document.body.dataset.ready='true';
 </script></body></html>

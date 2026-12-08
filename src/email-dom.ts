@@ -8,18 +8,19 @@ export interface EmailBindingOptions {
   domains?:readonly string[]|undefined;
   defaultDomain?:string|undefined;
   suggestDomains?:boolean|undefined;
-  /** Combined mode requires a text editor, a domain select and a canonical hidden field. */
+  /** Combined mode requires a text editor and canonical hidden field. A custom picker may use setDomain instead of a native select. */
+  composed?:boolean|undefined;
   domain?:HTMLSelectElement|undefined;
   hidden?:HTMLInputElement|undefined;
   onChange?:(state:EmailState)=>void;
 }
 export interface EmailState {readonly value:string;readonly localPart:string;readonly domain:string;readonly valid:boolean}
-export interface EmailBinding extends ReadableStore<EmailState>{setValue(value:string):void;focus():void;destroy():void;}
+export interface EmailBinding extends ReadableStore<EmailState>{setValue(value:string):void;setDomain(domain:string):void;focus():void;destroy():void;}
 let sequence=0;
 export function mountEmailInput(options:EmailBindingOptions):EmailBinding{
-  const {input,domain,hidden}=options,combined=!!domain,doc=input.ownerDocument;
+  const {input,domain,hidden}=options,combined=!!domain||options.composed===true,doc=input.ownerDocument;
   assertTextInput(input,combined?['text','search']:['email','text','search']);
-  if(combined!==!!hidden)throw new TypeError('Combined email requires domain select and hidden value');
+  if(combined!==!!hidden)throw new TypeError('Combined email requires a hidden value');
   if(input.multiple)throw new TypeError('Email binding accepts a single address');
   if(hidden)assertHiddenValue(input,hidden);
   if(domain&&(domain.ownerDocument!==doc||domain.form!==input.form||domain.name))throw new TypeError('Domain selector must be unnamed and share the form owner');
@@ -57,6 +58,14 @@ export function mountEmailInput(options:EmailBindingOptions):EmailBinding{
     if(value.includes('@'))selectedDomain=parts.domain;
     publish(value,notify);
   }
+  function setDomain(raw:string,notify=false){
+    if(disposed||!combined)return;
+    const next=emailDomain(raw);
+    if(!next)throw new RangeError('Invalid email domain');
+    editing?.cancel();selectedDomain=next;
+    const local=store.getSnapshot().localPart;
+    publish(local?local+'@'+next:'',notify);
+  }
   function edit(){
     const raw=cleanEmail(input.value),parts=emailParts(raw);
     if(raw.includes('@'))selectedDomain=emailDomain(parts.domain)||parts.domain;
@@ -70,8 +79,8 @@ export function mountEmailInput(options:EmailBindingOptions):EmailBinding{
       const children=[...domain.childNodes],value=domain.value;
       preserveAttributes(scope,domain,['disabled']);
       scope.add(()=>{domain.replaceChildren(...children);domain.value=value;});
-      on(scope,domain,'change',()=>{if(blocked(input)){sync();return;}selectedDomain=domain.value;edit();});
-    }else if(options.suggestDomains!==false&&presets.length){
+      on(scope,domain,'change',()=>{if(blocked(input)){sync();return;}setDomain(domain.value,true);});
+    }else if(!combined&&options.suggestDomains!==false&&presets.length){
       preserveAttributes(scope,input,['list']);
       list=doc.createElement('datalist');do{list.id='palm-ui-email-domains-'+ ++sequence;}while(doc.getElementById(list.id));
       input.after(list);scope.add(()=>list?.remove());input.setAttribute('list',list.id);
@@ -80,5 +89,5 @@ export function mountEmailInput(options:EmailBindingOptions):EmailBinding{
     scope.add(listenFormReset(input,()=>{selectedDomain=initialDomain;external(baseline,true);}));
     sync();
   }catch(error){scope.dispose();throw error;}
-  return {getSnapshot:store.getSnapshot,subscribe:store.subscribe,setValue(value){if(!disposed)external(value);},focus(){if(!disposed)input.focus();},destroy(){if(disposed)return;disposed=true;editing?.cancel();scope.dispose();}};
+  return {getSnapshot:store.getSnapshot,subscribe:store.subscribe,setValue(value){if(!disposed)external(value);},setDomain:raw=>setDomain(raw),focus(){if(!disposed)input.focus();},destroy(){if(disposed)return;disposed=true;editing?.cancel();scope.dispose();}};
 }
