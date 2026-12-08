@@ -291,3 +291,28 @@ test('low-level number binding ignores resets superseded by newer controller wri
  });
  expect(result).toEqual({afterUpdate:[2,'2','2'],duringReset:[3,'3','3'],sameValue:[3,'3','3'],draft:[3,'bad','bad'],reset:[1,'1','1']});
 });
+
+for (const mode of ['open','closed']) {
+ test('email suggestions preserve internal pointer interactions in '+mode+' nested shadow roots',async({page})=>{
+  const result=await page.evaluate(async mode=>{
+   const {createEmailSuggestionPopup}=await import('/dist/email-popup.js');
+   const outer=document.createElement('div');document.body.prepend(outer);
+   const inner=document.createElement('div');outer.attachShadow({mode:'closed'}).append(inner);
+   const tree=inner.attachShadow({mode}),anchor=document.createElement('div'),input=document.createElement('input'),sibling=document.createElement('button');
+   anchor.append(input);tree.append(anchor,sibling);input.value='Case@ex';
+   const chosen=[],popup=createEmailSuggestionPopup(input,{anchor},['example.com','example.net'],()=>input.value,()=>false,value=>{input.value=value;chosen.push(value);});
+   const pointer=target=>target.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,composed:true,cancelable:true}));
+   const open=()=>input.getAttribute('aria-expanded')==='true';
+   try {
+    input.focus();const opened=open();
+    pointer(input);const inputInside=open();
+    let row=tree.querySelector('[role=option]');pointer(row);const popupInside=open();
+    row.click();const selected=input.value,closed=!open();
+    input.value='Other@ex';popup.refresh();pointer(sibling);const siblingClosed=!open();
+    input.value='Third@ex';popup.refresh();pointer(document.body);const documentClosed=!open();
+    return {opened,inputInside,popupInside,selected,closed,siblingClosed,documentClosed,chosen};
+   } finally {popup.destroy();outer.remove();}
+  },mode);
+  expect(result).toEqual({opened:true,inputInside:true,popupInside:true,selected:'Case@example.com',closed:true,siblingClosed:true,documentClosed:true,chosen:['Case@example.com']});
+ });
+}

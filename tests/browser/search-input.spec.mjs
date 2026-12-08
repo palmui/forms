@@ -24,3 +24,27 @@ test('retained panel updates preserve focused controls and close with focus with
  await page.evaluate(()=>window.api.stable.close(true));await expect(input).toBeFocused();await expect(panel).toHaveCount(0);
  expect(await page.evaluate(()=>window.api.stableEvents)).toEqual(['mount','update','destroy']);
 });
+
+for (const mode of ['open','closed']) {
+ test('search results retain focus and distinguish outside events in '+mode+' nested shadow roots',async({page})=>{
+  const result=await page.evaluate(async mode=>{
+   const {mountSearchInput}=await import('/dist/search-input.js');
+   const outer=document.createElement('div');document.body.prepend(outer);
+   const inner=document.createElement('div');outer.attachShadow({mode:'closed'}).append(inner);
+   const tree=inner.attachShadow({mode}),host=document.createElement('div'),sibling=document.createElement('button');
+   tree.append(host,sibling);let result;
+   const field=mountSearchInput(host,{value:'abc',renderPanel(panel){result=document.createElement('button');result.textContent='Result';panel.append(result);}});
+   const pointer=target=>target.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,composed:true}));
+   try {
+    field.focus();const opened=field.open;
+    pointer(field.input);const inputInside=field.open;
+    pointer(result);result.focus();const popupInside=field.open&&tree.activeElement===result;
+    pointer(sibling);const siblingClosed=!field.open;
+    field.show();pointer(document.body);const documentClosed=!field.open;
+    field.show();result.focus();sibling.focus();const focusClosed=!field.open;
+    return {opened,inputInside,popupInside,siblingClosed,documentClosed,focusClosed};
+   } finally {field.destroy();outer.remove();}
+  },mode);
+  expect(result).toEqual({opened:true,inputInside:true,popupInside:true,siblingClosed:true,documentClosed:true,focusClosed:true});
+ });
+}

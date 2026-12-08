@@ -1,4 +1,4 @@
-import { createCleanupScope, listenToViewport, observeAnchorVisibility, viewportBounds, type CleanupScope } from '@palmui/core';
+import { createCleanupScope, listenOutsideInteraction, listenToViewport, observeAnchorVisibility, viewportBounds, type CleanupScope } from '@palmui/core';
 import { selectPopupGeometry } from '@palmui/select';
 import { mountTextInput, type TextInputOptions, type TextInputBinding, type FieldAppearance } from './text-input.js';
 export interface SearchPanelContext {readonly query:string;readonly loading:boolean;close():void}
@@ -40,7 +40,7 @@ export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={})
  let panelCleanup:(()=>void)|undefined,panelBinding:SearchPanelBinding|undefined,panelRenderer:SearchInputOptions['renderPanel'];
  const root=make(document,'div','palm-ui-search-input'),popup=make(document,'div','palm-ui-search-input__dropdown'),status=make(document,'span','palm-ui-search-input__status');
  const clear=make(document,'button','palm-ui-input-action palm-ui-search-input__clear');clear.type='button';
- do{popup.id='palm-search-'+(++sequence);}while(document.getElementById(popup.id));
+ do{popup.id='palm-search-'+(++sequence);}while((host.getRootNode() as Document|ShadowRoot).getElementById(popup.id));
  popup.setAttribute('role','region');popup.setAttribute('popover','manual');status.setAttribute('role','status');
  host.append(root);scope.add(()=>root.remove());
  let control:TextInputBinding;
@@ -109,9 +109,7 @@ export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={})
    try{
      refreshPanel();if(!visible||disposed)return;
      if(typeof popup.showPopover==='function')popup.showPopover();else popup.removeAttribute('popover');
-     const outside=(event:Event)=>{if(!event.composedPath().includes(root))close();};
-     document.addEventListener('pointerdown',outside,true);document.addEventListener('focusin',outside,true);
-     popupScope.add(()=>{document.removeEventListener('pointerdown',outside,true);document.removeEventListener('focusin',outside,true);});
+     popupScope.add(listenOutsideInteraction([root],()=>close()));
      popupScope.add(listenToViewport(view!,position,event=>{if(!event.composedPath().includes(popup))position();},position));
      popupScope.add(observeAnchorVisibility(input,()=>close()));
      const observer=view!.ResizeObserver?new view!.ResizeObserver(position):undefined;observer?.observe(input);observer?.observe(popup);popupScope.add(()=>observer?.disconnect());

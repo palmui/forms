@@ -1,4 +1,4 @@
-import { createCleanupScope, listenToViewport, observeAnchorVisibility, viewportBounds, type CleanupScope } from '@palmui/core';
+import { createCleanupScope, listenOutsideInteraction, listenToViewport, observeAnchorVisibility, viewportBounds, type CleanupScope } from '@palmui/core';
 import { selectPopupGeometry } from '@palmui/select';
 import { emailSuggestions, type EmailSuggestion } from './email.js';
 import { blocked, on, preserveAttributes } from './dom-lifecycle.js';
@@ -20,7 +20,7 @@ export function createEmailSuggestionPopup(input:HTMLInputElement,options:EmailS
   host.className='palm-ui-selectbox palm-ui-email-input__suggestions-host palm-ui-field-appearance--'+(options.appearance??'filled');host.dataset.variant='typeahead';
   panel.className='palm-ui-selectbox-dropdown palm-ui-typeahead-select-content palm-ui-email-input__suggestions';
   list.className='dropdown-options';list.setAttribute('role','listbox');list.setAttribute('aria-label',options.label??'Домен email');
-  do{list.id='palm-ui-email-suggestions-'+ ++sequence;}while(doc.getElementById(list.id));
+  do{list.id='palm-ui-email-suggestions-'+ ++sequence;}while((anchor.getRootNode() as Document|ShadowRoot).getElementById(list.id));
   const topLayer=typeof panel.showPopover==='function';
   if(topLayer)panel.setAttribute('popover','manual');
   panel.append(list);host.append(panel);
@@ -72,8 +72,7 @@ export function createEmailSuggestionPopup(input:HTMLInputElement,options:EmailS
       anchor.after(host);
       if(topLayer)panel.showPopover();
       input.setAttribute('aria-expanded','true');input.setAttribute('aria-controls',list.id);
-      const outside=(event:Event)=>{const path=event.composedPath();if(!path.includes(anchor)&&!path.includes(panel))dismiss();};
-      doc.addEventListener('pointerdown',outside,true);activeScope.add(()=>doc.removeEventListener('pointerdown',outside,true));
+      activeScope.add(listenOutsideInteraction([anchor,panel],dismiss,false));
       activeScope.add(listenToViewport(view!,position,event=>{if(!event.composedPath().includes(panel))position();},position));
       activeScope.add(observeAnchorVisibility(anchor,dismiss));
       const observer=view!.ResizeObserver?new view!.ResizeObserver(position):undefined;
