@@ -129,5 +129,5 @@ test('currency hold uses exact steps, stops at bound and cancels on release or d
  await page.evaluate(()=>window.amount.setValue(2));await plus.hover();await page.mouse.down();await page.clock.runFor(450);
  expect(await page.evaluate(()=>window.amount.getSnapshot().value)).toBeGreaterThan(2.1);
  await page.mouse.up();const released=await input.inputValue();await page.clock.runFor(1000);await expect(input).toHaveValue(released);
- await plus.hover();await page.mouse.down();await page.evaluate(()=>window.amount.destroy());const destroyed=await input.inputValue();await page.clock.runFor(1200);await page.mouse.up();await expect(input).toHaveValue(destroyed);
+ await plus.hover();await page.mouse.down();await page.evaluate(()=>window.amount.destroy());const editor=page.locator('#amount'),destroyed=await editor.inputValue();await expect(editor).not.toHaveAttribute('role');await page.clock.runFor(1200);await page.mouse.up();await expect(editor).toHaveValue(destroyed);
 });
