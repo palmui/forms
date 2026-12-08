@@ -7,6 +7,9 @@
 <label>Password <input id="password" type="password" name="password"></label><button id="toggle" type="button">Show</button>
 <div id="tags-host" style="max-width:360px"></div><button type="reset">Reset</button></form>
 <script type="module">
+import '@palmui/tokens/palm.css';
+import '@palmui/select/styles.css';
+import '../../styles/index.css';
 import {mountOtpInput,mountEmailInput,mountPhoneInput,mountCurrencyInput,mountPasswordInput,mountTagInput} from '../../dist/index.js';
 const $=id=>document.getElementById(id);
 window.completed=[];window.edits=[];

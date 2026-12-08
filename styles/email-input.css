@@ -38,3 +38,6 @@
   .palm-ui-email-input :is(.palm-ui-email-input__entry, .palm-ui-email-input__controls--combined):focus-within { outline: var(--palm-control-indicator-width) solid Highlight; outline-offset: var(--palm-control-border-width); }
   .palm-ui-email-input__controls--combined > .palm-ui-email-input__domain::before { background: CanvasText; }
 }
+
+/* Both renderers keep the suggestion surface outside the clipped field. */
+.palm-ui-email-input__suggestions-host .palm-ui-email-input__suggestions { position: fixed; }

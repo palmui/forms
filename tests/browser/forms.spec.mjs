@@ -151,3 +151,25 @@ test('composed email accepts an independent custom domain picker without a nativ
  await page.evaluate(()=>{window.custom.destroy();window.custom.destroy();});
  await expect(local).not.toHaveAttribute('list');
 });
+
+test('themed email suggestions preserve case, keyboard focus and clean up their owned popup',async({page})=>{
+ await page.evaluate(()=>{
+   const frame=document.createElement('div'),input=document.createElement('input');
+   frame.style.width='260px';input.type='email';input.id='styled-email';input.setAttribute('aria-label','Styled email');
+   input.setAttribute('aria-describedby','keep-description');frame.append(input);document.body.prepend(frame);
+   window.styled=window.mountEmailInput({input,domains:['example.com','example.net','example.net.uk'],suggestionPopup:{anchor:frame,label:'Email domains'}});
+ });
+ const input=page.getByRole('combobox',{name:'Styled email'}),list=page.getByRole('listbox',{name:'Email domains'});
+ await input.fill('Case@ex');await expect(list).toBeVisible();
+ await expect(list.getByRole('option')).toHaveText(['Case@example.com','Case@example.net','Case@example.net.uk']);
+ await expect(input).toHaveAttribute('aria-expanded','true');await expect(input).toBeFocused();
+ await page.keyboard.press('ArrowDown');await expect(list.getByRole('option',{name:'Case@example.net',exact:true})).toHaveAttribute('aria-selected','true');
+ await page.keyboard.press('Enter');await expect(input).toHaveValue('Case@example.net');await expect(list).toHaveCount(0);await expect(input).toBeFocused();
+ await page.keyboard.press('ArrowDown');await expect(list).toBeVisible();
+ await page.keyboard.press('Escape');await expect(list).toHaveCount(0);await expect(input).toHaveAttribute('aria-expanded','false');
+ await input.fill('Other@ex');await list.getByRole('option',{name:'Other@example.com',exact:true}).click();
+ await expect(input).toHaveValue('Other@example.com');await expect(input).toBeFocused();
+ await input.fill('Another@ex');await expect(list).toBeVisible();await page.evaluate(()=>window.styled.destroy());
+ const restored=page.locator('#styled-email');await expect(restored).toHaveAttribute('type','email');await expect(restored).not.toHaveAttribute('role');
+ await expect(restored).toHaveAttribute('aria-describedby','keep-description');await expect(list).toHaveCount(0);
+});

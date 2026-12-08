@@ -76,3 +76,7 @@ const binding = mountMentionInput(textarea, (element, options: MentionJS.Mention
 ```
 
 Install MentionJS separately. Apply Palm tokens to the document root because MentionJS renders its dropdown in the document body. For contenteditable, add the `palm-ui-mention-editor` class. The engine's programmatic input events are enabled by default; pass false to opt out.
+
+### Themed plain email suggestions
+
+Pass `suggestionPopup: { anchor, label, appearance }` to `mountEmailInput` for a Palm-themed editable combobox instead of a browser datalist. The connected `anchor` must contain the editor. Import `@palmui/select/styles.css` along with Forms styles. Arrow keys, Enter, Escape, Tab, pointer selection, IME composition and viewport changes are managed by the binding; destroy restores the original editor attributes. The existing datalist mode remains available when this option is omitted.
