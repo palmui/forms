@@ -1,5 +1,6 @@
 import {createCleanupScope,listenFormReset,type ReadableStore} from '@palmui/core';
 import {createPasswordAssessment} from './password-assessment.js';
+import {localPasswordEstimator} from './password-presentation.js';
 import type {PasswordStrengthEstimator,PasswordStrengthState} from './password.types.js';
 import {assertTextInput,claim,on,preserveAttributes,blocked,bindTextEditing} from './dom-lifecycle.js';
 
@@ -15,11 +16,6 @@ export interface PasswordBindingOptions {
   onStrengthChange?: ((state:PasswordStrengthState)=>void)|undefined;
 }
 export interface PasswordBinding extends ReadableStore<PasswordStrengthState>{setValue(value:string):void;setVisible(visible:boolean):void;focus():void;destroy():void;}
-const localEstimator:PasswordStrengthEstimator=async(value,context)=>{
-  const {estimatePassword}=await import('./password.js');
-  if(context.signal.aborted)throw new DOMException('Password estimate canceled','AbortError');
-  return estimatePassword(value,context.userInputs);
-};
 let sequence=0;
 export function mountPasswordInput(options:PasswordBindingOptions):PasswordBinding{
   const {input,toggle}=options;
@@ -34,7 +30,7 @@ export function mountPasswordInput(options:PasswordBindingOptions):PasswordBindi
     if(selection[0]!==null&&selection[1]!==null)input.setSelectionRange(selection[0],selection[1],selection[2]??'none');
     if(toggle){toggle.setAttribute('aria-pressed',String(visible));toggle.setAttribute('aria-label',visible?options.hideLabel??'Скрыть пароль':options.showLabel??'Показать пароль');toggle.disabled=input.matches(':disabled');}
   }
-  function evaluate(){if(!disposed)assessment.evaluate(input.value,{enabled:options.strength!==false,debounce:options.debounce,estimator:options.estimator??localEstimator,userInputs:options.userInputs});}
+  function evaluate(){if(!disposed)assessment.evaluate(input.value,{enabled:options.strength!==false,debounce:options.debounce,estimator:options.estimator??localPasswordEstimator,userInputs:options.userInputs});}
   function edit(){accepted=input.value;evaluate();}
   function restore(){if(!disposed)input.value=accepted;}
   try{

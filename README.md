@@ -53,3 +53,7 @@ For a stateful search panel, `renderPanel` may return `{ update(context), destro
 `mountOtpField(host, options)` composes `mountOtpInput` with the shared slot, digit, caret and status-ring styles. It exposes stable `inputs`, a canonical `value`, partial `update`, `focus` and `destroy`. Status is application-owned (`idle`, `success`, `error`); completion emits the code without assuming it is correct. Length/type changes rebuild the slot binding while preserving the original form reset baseline. Use the independent Forms stylesheet.
 
 Currency bindings accept optional `holdToRepeat: true`. Repetition uses the same pointer capture and cleanup contract as NumberInput and the Vue steppers. Low-level callers omitting the option retain single-step click behavior.
+
+### Native PasswordInput field
+
+`mountPasswordField(host, options)` composes Field, TextInput and the shared password assessment. It supports masked/visible text, adornments, underline variant, character counter, segmented/progress strength display, optional debounce and a custom cancellable estimator. The default estimator is lazy and local. Form reset restores the original value and hides the password. Only score/status are published by the assessment; callers should not store or log password values. `update` accepts partial settings, `setVisible` changes visibility silently, and `destroy` cancels outstanding assessment work and releases DOM ownership.

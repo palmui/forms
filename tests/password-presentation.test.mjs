@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {passwordStrengthPresentation} from '../dist/index.js';
+test('password meter presentation is shared and exposes only score-derived data',()=>{assert.deepEqual(passwordStrengthPresentation({score:0,status:'ready'}),{text:'Очень слабый',level:1,ratio:.25});assert.deepEqual(passwordStrengthPresentation({score:3,status:'pending'},{3:'Good'}),{text:'Good',level:3,ratio:.75});assert.deepEqual(passwordStrengthPresentation({score:null,status:'idle'}),{text:'Введите пароль',level:0,ratio:0});});
