@@ -8,17 +8,19 @@ export interface PasswordAssessment extends ReadableStore<PasswordStrengthState>
 }
 const idle:PasswordStrengthState=Object.freeze({status:'idle',score:null});
 /** Owns cancellation, debounce, generation checks and snapshots; never exposes password text. */
-export function createPasswordAssessment():PasswordAssessment{
+export function createPasswordAssessment(onObserverError?:(error:unknown)=>void):PasswordAssessment{
   const store=createStore<PasswordStrengthState>(idle);
-  let request:AbortController|undefined,timer:ReturnType<typeof setTimeout>|undefined,disposed=false;
+  let request:AbortController|undefined,timer:ReturnType<typeof setTimeout>|undefined,disposed=false,generation=0;
   let previousEstimator:PasswordStrengthEstimator|undefined,previousDelay:number|undefined,previousInputs:readonly string[]=[];
-  function cancel(){if(timer!==undefined)clearTimeout(timer);timer=undefined;const old=request;request=undefined;old?.abort();}
-  function publish(state:PasswordStrengthState){if(!disposed)store.setSnapshot(Object.freeze(state));}
-  function clear(){if(disposed)return;cancel();previousEstimator=undefined;previousDelay=undefined;previousInputs=[];publish(idle);}
+  const aborted=Symbol('aborted');
+  function cancel(){const version=++generation;if(timer!==undefined)clearTimeout(timer);timer=undefined;const old=request;request=undefined;old?.abort();return version;}
+  function publish(state:PasswordStrengthState){if(!disposed){try{store.setSnapshot(Object.freeze(state));}catch(error){try{onObserverError?.(error);}catch{/* Observers cannot own the request. */}}}}
+  function clear(){if(disposed)return;const version=cancel();if(disposed||version!==generation)return;previousEstimator=undefined;previousDelay=undefined;previousInputs=[];publish(idle);}
   function evaluate(password:string,options:PasswordAssessmentOptions){
     if(disposed)return;
-    cancel();
     if(options.enabled===false||!password){clear();return;}
+    const version=cancel();
+    if(disposed||version!==generation)return;
     const estimator=options.estimator,userInputs=[...(options.userInputs??[])];
     const delay=Number.isFinite(options.debounce)?Math.max(0,Math.min(5000,options.debounce!)):0;
     const same=previousEstimator===estimator&&previousDelay===delay&&previousInputs.length===userInputs.length&&previousInputs.every((word,index)=>word===userInputs[index]);
@@ -31,8 +33,11 @@ export function createPasswordAssessment():PasswordAssessment{
       timer=undefined;
       if(!current())return;
       try{
-        const score=await estimator(password,{signal:token.signal,userInputs});
-        if(!current())return;
+        let release=()=>{};
+        const cancellation=new Promise<typeof aborted>(resolve=>{const abort=()=>resolve(aborted);token.signal.addEventListener('abort',abort,{once:true});release=()=>token.signal.removeEventListener('abort',abort);if(token.signal.aborted)abort();});
+        let score:number|typeof aborted;
+        try{score=await Promise.race([estimator(password,{signal:token.signal,userInputs}),cancellation]);}finally{release();}
+        if(score===aborted||!current())return;
         if(!Number.isInteger(score)||score<0||score>4)throw new RangeError('Invalid password strength score');
         publish({status:'ready',score:score as PasswordStrengthScore});
       }catch{if(current())publish({status:'error',score:null});}

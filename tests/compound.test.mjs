@@ -44,3 +44,18 @@ test('worker transport handles cancellation, latest queued job and teardown',asy
  assert.equal(sent.length,2);worker.onmessage({data:{id:sent[1].id,score:4}});
  assert.equal(await next,4);estimator.dispose();assert.equal(terminated,1);
 });
+
+test('password abort callbacks may start a newer estimate without stale overwrite',async()=>{
+ const assessment=createPasswordAssessment();let newest=0,stale=0;
+ assessment.evaluate('initial',{estimator:(_,ctx)=>{ctx.signal.addEventListener('abort',()=>assessment.evaluate('newest',{estimator:()=>{newest++;return 4}}));return new Promise(()=>{});}});
+ assessment.evaluate('obsolete',{estimator:()=>{stale++;return 1}});
+ await turn();assert.equal(newest,1);assert.equal(stale,0);assert.deepEqual(assessment.getSnapshot(),{status:'ready',score:4});
+ assessment.destroy();
+});
+test('password clear does not cancel a newer reentrant estimate; observer errors do not strand pending state',async()=>{
+ const errors=[],assessment=createPasswordAssessment(error=>errors.push(error));
+ assessment.subscribe(()=>{throw new Error('render failed')});
+ assessment.evaluate('old',{estimator:(_,ctx)=>{ctx.signal.addEventListener('abort',()=>assessment.evaluate('new',{estimator:()=>3}));return new Promise(()=>{});}});
+ assessment.clear();await turn();assert.deepEqual(assessment.getSnapshot(),{status:'ready',score:3});assert.ok(errors.length>=2);
+ assessment.destroy();
+});
