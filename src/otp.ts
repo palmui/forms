@@ -22,3 +22,21 @@ export function editOtp(slots:readonly string[],raw:string,index:number,type:Otp
   else chars.slice(0,length-start).forEach((char,offset)=>{next[start+offset]=char;});
   return {slots:next,focusIndex:Math.min(length-1,start+chars.length),atEnd:next.every(Boolean)&&start+chars.length>=length};
 }
+
+/** Coordinate IME events without a browser-specific delay. Gecko may deliver
+ * a non-composing input after compositionend, while other engines deliver it
+ * before compositionend. The composition must commit exactly once. */
+export function createOtpComposition() {
+  const active=new Set<number>(), trailing=new Set<number>();
+  return {
+    has(index:number):boolean{return active.has(index);},
+    begin(index:number):void{trailing.delete(index);active.add(index);},
+    end(index:number):boolean{trailing.add(index);return active.delete(index);},
+    input(index:number,event:Pick<InputEvent,'isComposing'|'inputType'>):'ignore'|'restore'|'edit'{
+      if(active.has(index)||event.isComposing)return 'ignore';
+      const tail=trailing.delete(index);
+      return tail&&(event.inputType==='insertCompositionText'||event.inputType==='insertFromComposition')?'restore':'edit';
+    },
+    cancel():void{for(const index of active)trailing.add(index);active.clear();},
+  };
+}

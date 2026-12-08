@@ -1,5 +1,5 @@
 import {createCleanupScope,createStore,listenFormReset,type ReadableStore} from '@palmui/core';
-import {otpCharacters,normalizeOtp,editOtp,type OtpInputType} from './otp.js';
+import {otpCharacters,normalizeOtp,editOtp,createOtpComposition,type OtpInputType} from './otp.js';
 import {assertTextInput,assertHiddenValue,claim,on,preserveAttributes,preserveValidity,blocked} from './dom-lifecycle.js';
 
 export interface OtpState {readonly value:string;readonly slots:readonly string[];readonly complete:boolean;readonly valid:boolean}
@@ -28,7 +28,7 @@ export function mountOtpInput(options:OtpBindingOptions):OtpBinding {
   for(const input of inputs){assertTextInput(input,['text','tel','password','search']);assertHiddenValue(input,hidden);}
   const scope=createCleanupScope(),baseline=options.value??(hidden.value||inputs.map(input=>input.value).join(''));
   let disposed=false,atEnd=false,activeIndex=-1;
-  const composing=new Set<number>();
+  const composing=createOtpComposition();
   const unavailable=()=>inputs.some(blocked);
   function state(slots:readonly string[]):OtpState{
     const value=slots.join(''),complete=slots.every(Boolean);
@@ -88,14 +88,23 @@ export function mountOtpInput(options:OtpBindingOptions):OtpBinding {
       input.removeAttribute('maxlength');if(!input.hasAttribute('inputmode'))input.inputMode=type==='numbers'?'numeric':'text';
       on(scope,input,'focus',()=>{if(activeIndex!==index){activeIndex=index;atEnd=false;}});
       on(scope,input,'click',()=>{activeIndex=index;atEnd=false;input.select();});
-      on(scope,input,'input',event=>{if(!composing.has(index)&&!(event as InputEvent).isComposing)edit(input.value,index);});
-      on(scope,input,'compositionstart',()=>{if(!unavailable())composing.add(index);});
-      on(scope,input,'compositionend',()=>{if(composing.delete(index))edit(input.value,index);else sync();});
-      on(scope,input,'paste',event=>{if(event.clipboardData){event.preventDefault();edit(event.clipboardData.getData('text/plain'),index);}});
+      on(scope,input,'input',event=>{
+        const action=composing.input(index,event as InputEvent);
+        if(action==='edit')edit(input.value,index);
+        else if(action==='restore')sync();
+      });
+      on(scope,input,'compositionstart',()=>{if(!unavailable())composing.begin(index);});
+      on(scope,input,'compositionend',()=>{if(composing.end(index))edit(input.value,index);else sync();});
+      on(scope,input,'paste',event=>{
+        if(event.defaultPrevented||!event.clipboardData)return;
+        event.preventDefault();
+        const text=event.clipboardData.getData('text/plain');
+        if(text)edit(text,index);
+      });
       on(scope,input,'keydown',event=>key(event,index));
     });
-    scope.add(listenFormReset(first,()=>{composing.clear();atEnd=false;publish(normalizeOtp(options.resetValue??baseline,length,type),true,false);}));
+    scope.add(listenFormReset(first,()=>{composing.cancel();atEnd=false;publish(normalizeOtp(options.resetValue??baseline,length,type),true,false);}));
     sync();
   }catch(error){scope.dispose();throw error;}
-  return {getSnapshot:store.getSnapshot,subscribe:store.subscribe,focus,refresh(){if(disposed)return;publish(store.getSnapshot().slots,false,false);},setValue(value){if(disposed)return;composing.clear();atEnd=false;publish(normalizeOtp(value,length,type),false,false);},destroy(){if(disposed)return;disposed=true;composing.clear();scope.dispose();}};
+  return {getSnapshot:store.getSnapshot,subscribe:store.subscribe,focus,refresh(){if(disposed)return;if(unavailable())composing.cancel();publish(store.getSnapshot().slots,false,false);},setValue(value){if(disposed)return;composing.cancel();atEnd=false;publish(normalizeOtp(value,length,type),false,false);},destroy(){if(disposed)return;disposed=true;composing.cancel();scope.dispose();}};
 }

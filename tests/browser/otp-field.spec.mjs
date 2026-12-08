@@ -40,3 +40,25 @@ test('a synchronous completion callback can replace the OTP without locking the 
  await expect.poll(()=>page.evaluate(()=>window.api.field.value)).toBe('1235');
  expect(await page.evaluate(()=>window.api.complete)).toEqual(['1234','1235']);
 });
+
+
+test('compositionend followed by Firefox final input commits and advances only once',async({page})=>{
+ const inputs=page.locator('.palm-ui-otp-input__native');
+ await inputs.first().focus();
+ await inputs.first().evaluate(el=>{
+   el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+   el.value='１２٣۴';
+   el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:'１２٣۴'}));
+   el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertCompositionText',data:'１２٣۴',isComposing:false}));
+ });
+ await expect(inputs.last()).toBeFocused();
+ expect(await inputs.evaluateAll(nodes=>nodes.map(el=>el.value).join(''))).toBe('1234');
+ expect(await page.evaluate(()=>window.api.events)).toEqual(['1234']);
+ expect(await page.evaluate(()=>window.api.complete)).toEqual(['1234']);
+ await inputs.first().evaluate(el=>{
+   const event=new ClipboardEvent('paste',{bubbles:true,cancelable:true});
+   Object.defineProperty(event,'clipboardData',{value:{getData:()=>''}});
+   el.dispatchEvent(event);
+ });
+ expect(await page.evaluate(()=>window.api.field.value)).toBe('1234');
+});

@@ -86,3 +86,26 @@ test('retired password workers cannot reject newer jobs or report idle responses
  assert.equal(live.terminated,1);
  assert.equal(live.onmessage,null);assert.equal(live.onerror,null);assert.equal(live.onmessageerror,null);
 });
+
+
+test('OTP IME commits once for both input/compositionend orderings and retires canceled input',async()=>{
+ const {createOtpComposition}=await import('../dist/otp.js');
+ const c=createOtpComposition(),event=(inputType,isComposing=false)=>({inputType,isComposing});
+ c.begin(0);
+ assert.equal(c.input(0,event('insertCompositionText',true)),'ignore');
+ assert.equal(c.input(0,event('insertCompositionText')),'ignore');
+ assert.equal(c.end(0),true);
+ assert.equal(c.input(0,event('insertCompositionText')),'restore');
+ assert.equal(c.input(0,event('insertText')),'edit');
+ c.begin(1);c.end(1);
+ assert.equal(c.input(0,event('insertText')),'edit');
+ assert.equal(c.input(1,event('insertFromComposition')),'restore');
+ c.begin(2);c.cancel();
+ assert.equal(c.end(2),false);
+ assert.equal(c.input(2,event('insertCompositionText')),'restore');
+ c.begin(3);c.end(3);c.begin(3);
+ assert.equal(c.input(3,event('insertCompositionText',true)),'ignore');
+ assert.equal(c.end(3),true);
+ assert.equal(c.input(3,event('insertText')),'edit');
+ assert.equal(c.input(3,event('insertCompositionText')),'edit');
+});
