@@ -110,7 +110,7 @@ export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={})
      refreshPanel();if(!visible||disposed)return;
      if(typeof popup.showPopover==='function')popup.showPopover();else popup.removeAttribute('popover');
      popupScope.add(listenOutsideInteraction([root],()=>close()));
-     popupScope.add(listenToViewport(view!,position,event=>{if(!event.composedPath().includes(popup))position();},position));
+     popupScope.add(listenToViewport(view!,position,event=>{if(!event.composedPath().includes(popup))position();},position,[input]));
      popupScope.add(observeAnchorVisibility(input,()=>close()));
      const observer=view!.ResizeObserver?new view!.ResizeObserver(position):undefined;observer?.observe(input);observer?.observe(popup);popupScope.add(()=>observer?.disconnect());
      renderPresentation();position();

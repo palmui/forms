@@ -444,7 +444,7 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
     on(scope, popup, 'click', event => { const i = indexAt(event, '[data-option-index]', 'optionIndex'); if (i >= 0) choose(i); });
     scope.add(listenOutsideInteraction([field], () => { if (expanded) close(); }, false));
     scope.add(listenFormReset(input, resetGuard));
-    scope.add(listenToViewport(view, position, event => { if (!event.composedPath().includes(popup)) position(); }, position));
+    scope.add(listenToViewport(view, position, event => { if (!event.composedPath().includes(popup)) position(); }, position, [box]));
     scope.add(observeAnchorVisibility(box, () => { if (expanded) close(); }));
     if (view.ResizeObserver) {
       const observer = new view.ResizeObserver(position); observer.observe(box); scope.add(() => observer.disconnect());

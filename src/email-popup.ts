@@ -73,7 +73,7 @@ export function createEmailSuggestionPopup(input:HTMLInputElement,options:EmailS
       if(topLayer)panel.showPopover();
       input.setAttribute('aria-expanded','true');input.setAttribute('aria-controls',list.id);
       activeScope.add(listenOutsideInteraction([anchor,panel],dismiss,false));
-      activeScope.add(listenToViewport(view!,position,event=>{if(!event.composedPath().includes(panel))position();},position));
+      activeScope.add(listenToViewport(view!,position,event=>{if(!event.composedPath().includes(panel))position();},position,[anchor]));
       activeScope.add(observeAnchorVisibility(anchor,dismiss));
       const observer=view!.ResizeObserver?new view!.ResizeObserver(position):undefined;
       observer?.observe(anchor);observer?.observe(panel);activeScope.add(()=>observer?.disconnect());

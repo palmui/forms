@@ -48,3 +48,22 @@ for (const mode of ['open','closed']) {
   expect(result).toEqual({opened:true,inputInside:true,popupInside:true,siblingClosed:true,documentClosed:true,focusClosed:true});
  });
 }
+
+test('native search popup follows its anchor during closed shadow scrolling',async({page})=>{
+ const result=await page.evaluate(async()=>{
+  const {mountSearchInput}=await import('/dist/search-input.js');
+  const outer=document.createElement('div');outer.style.cssText='position:fixed;top:24px;left:24px;width:280px';document.body.append(outer);
+  const root=outer.attachShadow({mode:'closed'}),scroll=document.createElement('div'),space=document.createElement('div'),host=document.createElement('div');
+  scroll.style.cssText='height:240px;overflow:auto';space.style.cssText='height:500px;padding-top:100px';space.append(host);scroll.append(space);root.append(scroll);
+  const binding=mountSearchInput(host,{value:'abc',renderPanel(panel){const button=document.createElement('button');button.textContent='Result';panel.append(button)}});
+  const frames=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  try{
+   binding.show();await frames();const popup=host.querySelector('.palm-ui-search-input__dropdown');
+   const before=Number.parseFloat(popup.style.top);
+   scroll.scrollTop=30;await frames();
+   const after=Number.parseFloat(popup.style.top);
+   return {open:binding.open,moved:Number.isFinite(before)&&Number.isFinite(after)&&Math.abs(before-after)>10};
+  }finally{binding.destroy();outer.remove();}
+ });
+ expect(result).toEqual({open:true,moved:true});
+});
