@@ -1,20 +1,34 @@
 # Palm UI Forms
 
-Independent TypeScript value algorithms and native form bindings. No Vue or React imports. Use @palmui/tokens and @palmui/styles for styling.
+Native form bindings and headless TypeScript utilities for text, number, currency, email, phone, OTP, password, search, tags and mentions. Use the value algorithms independently or mount interactive fields without Vue.
 
-The first extraction contains exact decimal step arithmetic, numeric draft parsing, localized currency formatting and parsing, UTF-16 limits, email syntax/domain helpers and libphonenumber-based phone formatting. Subpath imports allow consumers to avoid loading unrelated phone metadata. The number controller owns a stable immutable snapshot, edits, commit, reset, step, validity and authoritative setValue; mountNumberInput binds a caller-owned text input. A framework renderer can instead use the headless contract. This is the initial vertical slice, not yet the complete Input/Currency/Email/Phone/OTP component suite. The existing gallery's Vue adapters will progressively use these same algorithms.
+## Setup
 
-Run npm test after installing a pinned @palmui/core archive; CI builds and verifies the independent package. npm publication is pending.
+Source-package documentation for 0.1.0; registry availability is not assumed. Obtain compatible source-built archives of core, tokens, styles, select (for SearchInput and themed email suggestions), forms; the [gallery bootstrap](https://github.com/palmui/palmui.github.io/blob/main/scripts/bootstrap.mjs) records a pinned dependency set and packaging order. Install the matching archives in the consumer application. For styled DOM controls, import:
 
-## Shared component styles
+```ts
+import '@palmui/tokens/palm.css';
+import '@palmui/styles/index.css';
+import '@palmui/forms/styles.css';
+```
 
-Import `@palmui/tokens/palm.css`, `@palmui/styles/index.css` and `@palmui/forms/styles.css`. Individual form CSS modules are also exported. Their visual contracts retain the input group, number/currency steppers, field underline, email, phone, OTP, password and search presentations; their DOM behavior is migrated separately.
+## Usage
 
-## Compound input logic
+```ts
+import { stepNumber } from '@palmui/forms/number';
 
-OTP normalization and slot edits, email completions, password assessment scheduling and lazy worker transport are shared framework-independent modules. The password worker factory is provided by the renderer/bundler; no browser global or dictionary is initialized on importing the main entry. Use `@palmui/forms/password` inside the worker for the local zxcvbn estimator. Password text is never included in the public strength snapshot. Superseded assessments receive AbortSignal; only the current evaluation can publish a ready score. An old score may be retained while a new password is pending with identical configuration.
+stepNumber(0.1, 0.1, 1, 0, 1); // 0.2
+```
 
-## Native compound bindings
+For native fields, load the CSS in the application entry. Number and currency utilities can be used without a DOM or CSS.
+
+## API overview
+
+### Value algorithms and assessment
+
+The root and focused subpaths (`number`, `length`, `currency`, `email`, `phone`, `otp`, `tag-input`, `password-assessment`, `password-worker`) expose pure value operations and controllers. `createNumberController` supports edit, commit, reset, step, validity and authoritative `setValue`; `mountNumberInput` binds a caller-owned input. `stepNumber` and `snapNumberToStep` use decimal step arithmetic and reject invalid bounds or steps. The password worker factory is provided by the renderer/bundler; no browser global or dictionary is initialized on importing the main entry. Use `@palmui/forms/password` inside the worker for the local zxcvbn estimator. Password text is never included in the public strength snapshot. Superseded assessments receive AbortSignal; only the current evaluation can publish a ready score. An old score may be retained while a new password is pending with identical configuration.
+
+### compound bindings
 
 `mountOtpInput({inputs,hidden,...})` enhances 1–32 caller-owned text/password slots using the independent OTP algorithms. Slots must be unnamed; the hidden input owns the submitted value. It exposes immutable snapshots, `setValue`, `focus`, `subscribe` and `destroy`. Native input, composition, paste, navigation, validation and form reset are handled without Vue.
 
@@ -24,7 +38,7 @@ OTP normalization and slot edits, email completions, password assessment schedul
 - `mountCurrencyInput({input,hidden,currency,locale,precision,min,max,step,...})` provides localized editing and display, canonical decimal submission, exact step commands and optional native step buttons. It validates rather than silently clamps typed out-of-range amounts; incomplete drafts do not replace the last accepted amount. It is not a decimal accounting type: the existing number precision contract applies.
 - `mountPasswordInput({input,toggle,estimator,...})` manages visibility and cancellable strength assessment. By default it lazily loads the local estimator on the main thread; pass a worker-backed estimator from `createPasswordWorkerEstimator` for off-thread computation. No password is included in the strength snapshot, logged or sent remotely. Native HTML owns password submission and required/length constraints.
 
-The caller supplies surrounding markup, accessible labels and optional status visuals. Do not mount multiple bindings on the same elements. Dynamic form-owner changes and dynamic disabled/readonly attributes should be followed by a model update or remount. These native bindings reuse the independent algorithms but are not yet feature-identical to every Vue field and slot.
+The caller supplies surrounding markup, accessible labels and optional status visuals. Do not mount multiple bindings on the same elements. Dynamic form-owner changes and dynamic disabled/readonly attributes should be followed by a model update or remount. Native and Vue renderers have different rendering and slot contracts.
 
 ### Tag input rules
 
@@ -58,7 +72,7 @@ Currency bindings accept optional `holdToRepeat: true`. Repetition uses the same
 
 `mountPasswordField(host, options)` composes Field, TextInput and the shared password assessment. It supports masked/visible text, adornments, underline variant, character counter, segmented/progress strength display, optional debounce and a custom cancellable estimator. The default estimator is lazy and local. Form reset restores the original value and hides the password. Only score/status are published by the assessment; callers should not store or log password values. `update` accepts partial settings, `setVisible` changes visibility silently, and `destroy` cancels outstanding assessment work and releases DOM ownership.
 
-## Mention input
+### Mention input
 
 Use the independent [MentionJS](https://github.com/Shelamkoff/mentionjs) 2.x engine with a Palm UI textarea or contenteditable element. The adapter does not duplicate mention parsing, async search, selection or editor lifecycle.
 
@@ -68,6 +82,7 @@ import '@shelamkoff/mentionjs/dist/mention.min.css';
 import '@palmui/forms/mention-input.css';
 import { mountMentionInput } from '@palmui/forms/mention';
 
+// Given a connected textarea and an application-owned user search provider:
 const binding = mountMentionInput(textarea, (element, options: MentionJS.MentionJSOptions) => new MentionJS(element, options), {
   searchFunction: async query => users.filter(user => user.name.toLowerCase().includes(query.toLowerCase())),
 });
@@ -80,3 +95,9 @@ Install MentionJS separately. Apply Palm tokens to the document root because Men
 ### Themed plain email suggestions
 
 Pass `suggestionPopup: { anchor, label, appearance }` to `mountEmailInput` for a Palm-themed editable combobox instead of a browser datalist. The connected `anchor` must contain the editor. Import `@palmui/select/styles.css` along with Forms styles. Arrow keys, Enter, Escape, Tab, pointer selection, IME composition and viewport changes are managed by the binding; destroy restores the original editor attributes. The existing datalist mode remains available when this option is omitted.
+
+## Component guides
+
+[number input](https://github.com/palmui/palmui.github.io/blob/main/docs/components/number-input.md) · [currency input](https://github.com/palmui/palmui.github.io/blob/main/docs/components/currency-input.md) · [phone input](https://github.com/palmui/palmui.github.io/blob/main/docs/components/phone-input.md) · [email input](https://github.com/palmui/palmui.github.io/blob/main/docs/components/email-input.md) · [otp input](https://github.com/palmui/palmui.github.io/blob/main/docs/components/otp-input.md) · [password input](https://github.com/palmui/palmui.github.io/blob/main/docs/components/password-input.md) · [tag input](https://github.com/palmui/palmui.github.io/blob/main/docs/components/tag-input.md) · [search input](https://github.com/palmui/palmui.github.io/blob/main/docs/components/search-input.md) · [mention input](https://github.com/palmui/palmui.github.io/blob/main/docs/components/mention-input.md). [Vue adapter](https://github.com/palmui/vue/tree/main/packages/forms). The gallery uses pinned dependencies; its examples are not a complete reference for every source revision.
+
+MIT — [license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md).
