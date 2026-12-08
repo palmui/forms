@@ -17,8 +17,8 @@ export function createEmailSuggestionPopup(input:HTMLInputElement,options:EmailS
   let activeScope:CleanupScope|undefined,disposed=false,visible=false,focused=input.matches(':focus'),composing=false,dismissed:string|undefined,previousValue=value(),active=0;
   let candidates:EmailSuggestion[]=[];
   const host=doc.createElement('div'),panel=doc.createElement('div'),list=doc.createElement('ul');
-  host.className='palm-ui-selectbox palm-ui-email-input__suggestions-host palm-ui-field-appearance--'+(options.appearance??'filled');host.dataset.variant='alternative';
-  panel.className='palm-ui-selectbox-dropdown palm-ui-alternative-select-content palm-ui-email-input__suggestions';
+  host.className='palm-ui-selectbox palm-ui-email-input__suggestions-host palm-ui-field-appearance--'+(options.appearance??'filled');host.dataset.variant='typeahead';
+  panel.className='palm-ui-selectbox-dropdown palm-ui-typeahead-select-content palm-ui-email-input__suggestions';
   list.className='dropdown-options';list.setAttribute('role','listbox');list.setAttribute('aria-label',options.label??'Домен email');
   do{list.id='palm-ui-email-suggestions-'+ ++sequence;}while(doc.getElementById(list.id));
   const topLayer=typeof panel.showPopover==='function';
