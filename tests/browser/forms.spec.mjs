@@ -119,3 +119,15 @@ test('native tag paste, IME, safe text, external form ownership and teardown',as
  await page.evaluate(()=>window.tags.destroy());
  await expect(host.locator('.palm-ui-tag-input')).toHaveCount(0);
 });
+
+test('currency hold uses exact steps, stops at bound and cancels on release or destroy',async({page})=>{
+ const input=page.getByRole('spinbutton',{name:'Amount'}),plus=page.getByRole('button',{name:'Increase'});
+ await input.focus();await page.evaluate(()=>window.amount.setValue(99.7));await expect(input).toHaveValue('99.7');
+ await page.clock.install();await plus.hover();await page.mouse.down();await page.clock.runFor(550);
+ await expect(input).toHaveValue('100');await expect(plus).toBeDisabled();await page.mouse.up();
+ await page.clock.runFor(1000);await expect(input).toHaveValue('100');
+ await page.evaluate(()=>window.amount.setValue(2));await plus.hover();await page.mouse.down();await page.clock.runFor(450);
+ expect(await page.evaluate(()=>window.amount.getSnapshot().value)).toBeGreaterThan(2.1);
+ await page.mouse.up();const released=await input.inputValue();await page.clock.runFor(1000);await expect(input).toHaveValue(released);
+ await plus.hover();await page.mouse.down();await page.evaluate(()=>window.amount.destroy());const destroyed=await input.inputValue();await page.clock.runFor(1200);await page.mouse.up();await expect(input).toHaveValue(destroyed);
+});

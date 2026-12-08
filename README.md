@@ -51,3 +51,5 @@ For a stateful search panel, `renderPanel` may return `{ update(context), destro
 ### Native OTP presentation
 
 `mountOtpField(host, options)` composes `mountOtpInput` with the shared slot, digit, caret and status-ring styles. It exposes stable `inputs`, a canonical `value`, partial `update`, `focus` and `destroy`. Status is application-owned (`idle`, `success`, `error`); completion emits the code without assuming it is correct. Length/type changes rebuild the slot binding while preserving the original form reset baseline. Use the independent Forms stylesheet.
+
+Currency bindings accept optional `holdToRepeat: true`. Repetition uses the same pointer capture and cleanup contract as NumberInput and the Vue steppers. Low-level callers omitting the option retain single-step click behavior.

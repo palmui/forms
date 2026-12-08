@@ -14,7 +14,7 @@ window.email=mountEmailInput({input:$('email'),domains:['example.com','example.n
 window.combined=mountEmailInput({input:$('local'),domain:$('domain'),hidden:$('address'),domains:['example.com','example.net']});
 window.otp=mountOtpInput({inputs:[...$('otp').querySelectorAll('input:not([type=hidden])')],hidden:$('code'),onComplete:value=>window.completed.push(value)});
 window.phone=mountPhoneInput({input:$('phone'),hidden:$('phone-value'),countrySelect:$('country'),country:'US',countries:['US','GB']});
-window.amount=mountCurrencyInput({input:$('amount'),hidden:$('amount-value'),value:12.5,currency:'USD',locale:'en-US',precision:2,min:0,max:100,step:.1,increment:$('increase'),decrement:$('decrease')});
+window.amount=mountCurrencyInput({input:$('amount'),hidden:$('amount-value'),value:12.5,currency:'USD',locale:'en-US',precision:2,min:0,max:100,step:.1,holdToRepeat:true,increment:$('increase'),decrement:$('decrease')});
 window.password=mountPasswordInput({input:$('password'),toggle:$('toggle')});
 window.tagRejections=[];window.tagChanges=[];
 window.tags=mountTagInput($('tags-host'),{label:'Tags',name:'tags',value:['Café'],suggestions:['Café','TypeScript',{value:'blocked',disabled:true}],max:3,clearable:true,required:true,onReject:r=>window.tagRejections.push(r),onChange:v=>window.tagChanges.push(v)});

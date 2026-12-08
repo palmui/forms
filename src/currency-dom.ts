@@ -1,6 +1,7 @@
 import {createCleanupScope,createStore,listenFormReset,type ReadableStore} from '@palmui/core';
 import {createCurrencyFormat,currencyCaret,finiteAmount,formatCurrencyNumber,normalizeCurrencyNumber,parseCurrency} from './currency.js';
 import {stepNumber} from './number.js';
+import {bindPressRepeat} from './press-repeat.js';
 import type {CurrencyFormatOptions} from './types.js';
 import {assertTextInput,assertHiddenValue,claim,on,preserveAttributes,preserveValidity,blocked,bindTextEditing} from './dom-lifecycle.js';
 
@@ -13,6 +14,8 @@ export interface CurrencyBindingOptions extends CurrencyFormatOptions {
   step?: number|undefined;
   largeStep?: number|undefined;
   allowNegative?: boolean|undefined;
+  /** Enable pointer holding; legacy bindings remain single-step by default. */
+  holdToRepeat?: boolean|undefined;
   increment?: HTMLButtonElement|undefined;
   decrement?: HTMLButtonElement|undefined;
   onChange?: ((value:number|null)=>void)|undefined;
@@ -104,9 +107,16 @@ export function mountCurrencyInput(options:CurrencyBindingOptions):CurrencyBindi
       if(event.defaultPrevented||event.isComposing||editing?.composing||blocked(input)||event.ctrlKey||event.metaKey||event.altKey||invalidBounds)return;
       if(['ArrowUp','ArrowDown','PageUp','PageDown'].includes(event.key)){event.preventDefault();move(event.key==='ArrowUp'||event.key==='PageUp'?1:-1,event.shiftKey||event.key.startsWith('Page'));}
     });
-    for(const button of buttons)on(scope,button,'pointerdown',event=>{if(input.matches(':focus'))event.preventDefault();});
-    if(increment)on(scope,increment,'click',()=>{move(1);});
-    if(decrement)on(scope,decrement,'click',()=>{move(-1);});
+    for(const [button,direction] of [[increment,1],[decrement,-1]] as const){
+      if(!button)continue;
+      if(options.holdToRepeat){
+        const repeat=bindPressRepeat(button,{disabled:()=>disposed||blocked(input)||Boolean(editing?.composing)||invalidBounds,repeat:()=>true,step:()=>{move(direction);}});
+        scope.add(repeat.destroy);
+      }else{
+        on(scope,button,'pointerdown',event=>{if(input.matches(':focus'))event.preventDefault();});
+        on(scope,button,'click',()=>{move(direction);});
+      }
+    }
     scope.add(listenFormReset(input,()=>{editing?.cancel();display(baseline,true);}));
     sync();
   }catch(error){scope.dispose();throw error;}
