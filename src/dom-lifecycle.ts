@@ -1,4 +1,4 @@
-import type { CleanupScope } from '@palmui/core';
+import type { CleanupScope, FormResetHandler } from '@palmui/core';
 
 const owners = new WeakSet<HTMLElement>();
 /** Claim all elements atomically and release them after other cleanup has run. */
@@ -42,4 +42,13 @@ export function bindTextEditing(scope:CleanupScope,input:HTMLInputElement,edit:(
     if(!composing&&!(event as InputEvent).isComposing)edit();
   });
   return {get composing(){return composing;},cancel(){composing=false;}};
+}
+
+/** A later model write or edit supersedes an earlier native reset event. */
+export function createResetGuard(reset:()=>void,restore:()=>void):FormResetHandler & {invalidate():void} {
+  let revision=0;
+  return {
+    invalidate(){revision++;},
+    capture(){const ticket=revision;return ()=>{if(ticket===revision)reset();else restore();};},
+  };
 }

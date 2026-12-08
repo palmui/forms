@@ -1,6 +1,6 @@
 import {createCleanupScope,createStore,listenFormReset,type ReadableStore} from '@palmui/core';
 import {otpCharacters,normalizeOtp,editOtp,createOtpComposition,type OtpInputType} from './otp.js';
-import {assertTextInput,assertHiddenValue,claim,on,preserveAttributes,preserveValidity,blocked} from './dom-lifecycle.js';
+import {assertTextInput,assertHiddenValue,claim,on,preserveAttributes,preserveValidity,blocked,createResetGuard} from './dom-lifecycle.js';
 
 export interface OtpState {readonly value:string;readonly slots:readonly string[];readonly complete:boolean;readonly valid:boolean}
 export interface OtpBindingOptions {
@@ -62,7 +62,7 @@ export function mountOtpInput(options:OtpBindingOptions):OtpBinding {
     if(disposed||unavailable()){sync();return;}
     const result=editOtp(store.getSnapshot().slots,raw,index,type);
     if(!result){sync();return;}
-    publish(result.slots,true,true);
+    resetGuard.invalidate();publish(result.slots,true,true);
     // Consumer callbacks may replace the code, disable the field or dispose
     // the binding. Do not apply a stale edit's focus/terminal state afterwards.
     if(!disposed&&!unavailable()&&result.slots.every((char,i)=>store.getSnapshot().slots[i]===char)){
@@ -78,9 +78,10 @@ export function mountOtpInput(options:OtpBindingOptions):OtpBinding {
     if(event.key==='Backspace'||event.key==='Delete'){
       event.preventDefault();const slots=[...store.getSnapshot().slots];
       if(event.key==='Backspace'&&!slots[index])focus(index-1);
-      else{slots[index]='';publish(slots,true,false);focus(index);}
+      else{slots[index]='';resetGuard.invalidate();publish(slots,true,false);focus(index);}
     }else if(event.key.length===1&&!otpCharacters(event.key,type).length)event.preventDefault();
   }
+  const resetGuard=createResetGuard(()=>{composing.cancel();atEnd=false;publish(normalizeOtp(options.resetValue??baseline,length,type),true,false);},sync);
   try{
     claim(scope,[...inputs,hidden]);scope.add(store.destroy);preserveAttributes(scope,hidden,['disabled']);preserveValidity(scope,first);
     inputs.forEach((input,index)=>{
@@ -93,7 +94,7 @@ export function mountOtpInput(options:OtpBindingOptions):OtpBinding {
         if(action==='edit')edit(input.value,index);
         else if(action==='restore')sync();
       });
-      on(scope,input,'compositionstart',()=>{if(!unavailable())composing.begin(index);});
+      on(scope,input,'compositionstart',()=>{if(!unavailable()){resetGuard.invalidate();composing.begin(index);}});
       on(scope,input,'compositionend',()=>{if(composing.end(index))edit(input.value,index);else sync();});
       on(scope,input,'paste',event=>{
         if(event.defaultPrevented||!event.clipboardData)return;
@@ -103,8 +104,8 @@ export function mountOtpInput(options:OtpBindingOptions):OtpBinding {
       });
       on(scope,input,'keydown',event=>key(event,index));
     });
-    scope.add(listenFormReset(first,()=>{composing.cancel();atEnd=false;publish(normalizeOtp(options.resetValue??baseline,length,type),true,false);}));
+    scope.add(listenFormReset(first,resetGuard));
     sync();
   }catch(error){scope.dispose();throw error;}
-  return {getSnapshot:store.getSnapshot,subscribe:store.subscribe,focus,refresh(){if(disposed)return;if(unavailable())composing.cancel();publish(store.getSnapshot().slots,false,false);},setValue(value){if(disposed)return;composing.cancel();atEnd=false;publish(normalizeOtp(value,length,type),false,false);},destroy(){if(disposed)return;disposed=true;composing.cancel();scope.dispose();}};
+  return {getSnapshot:store.getSnapshot,subscribe:store.subscribe,focus,refresh(){if(disposed)return;if(unavailable())composing.cancel();publish(store.getSnapshot().slots,false,false);},setValue(value){if(disposed)return;resetGuard.invalidate();composing.cancel();atEnd=false;publish(normalizeOtp(value,length,type),false,false);},destroy(){if(disposed)return;disposed=true;composing.cancel();scope.dispose();}};
 }

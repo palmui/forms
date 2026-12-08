@@ -16,3 +16,34 @@ test('input group retains editor and segments through external presentation chan
  await page.getByRole('button',{name:'Clear'}).click();await expect(input).toHaveValue('');await expect(input).toBeFocused();
  await page.evaluate(()=>{window.api.group.destroy();window.api.input.destroy();});await expect(page.locator('.palm-ui-field')).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
 });
+
+test('native text reset cannot overwrite a newer masked value or plain edit',async({page})=>{
+ const result=await page.evaluate(async()=>{
+   const {input,group,events}=window.api,form=document.querySelector('#form');
+   const tick=()=>new Promise(resolve=>setTimeout(resolve,30));
+   const read=()=>({value:input.value,text:input.input.value,serialized:new FormData(form).get('code')});
+   input.update({value:'56789012'});
+   form.reset();input.update({value:'87654321'});
+   await tick();const afterUpdate=read();
+   form.addEventListener('reset',()=>input.update({value:'11223344'}),{once:true});
+   form.reset();await tick();const duringReset=read();
+   form.reset();input.update({value:'11223344'});
+   await tick();const sameValue=read();
+   form.reset();group.input.value='new.example';
+   group.input.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:'new.example'}));
+   await tick();const afterEdit={value:group.value,text:group.input.value,serialized:new FormData(form).get('website')};
+   input.update({value:'99887766'});
+   form.addEventListener('reset',e=>e.preventDefault(),{once:true});
+   form.reset();await tick();const canceled=read();
+   form.reset();await tick();const reset=read();
+   return {afterUpdate,duringReset,sameValue,afterEdit,canceled,reset};
+ });
+ expect(result).toEqual({
+   afterUpdate:{value:'87654321',text:'8765 4321',serialized:'87654321'},
+   duringReset:{value:'11223344',text:'1122 3344',serialized:'11223344'},
+   sameValue:{value:'11223344',text:'1122 3344',serialized:'11223344'},
+   afterEdit:{value:'new.example',text:'new.example',serialized:'new.example'},
+   canceled:{value:'99887766',text:'9988 7766',serialized:'99887766'},
+   reset:{value:'1234',text:'1234',serialized:'1234'},
+ });
+});

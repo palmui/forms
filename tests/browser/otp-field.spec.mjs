@@ -62,3 +62,35 @@ test('compositionend followed by Firefox final input commits and advances only o
  });
  expect(await page.evaluate(()=>window.api.field.value)).toBe('1234');
 });
+
+test('native OTP reset preserves newer writes and edits, including same-value updates',async({page})=>{
+ const result=await page.evaluate(async()=>{
+   const {field,events,complete}=window.api,form=document.querySelector('#form');
+   const tick=()=>new Promise(resolve=>setTimeout(resolve,30));
+   const read=()=>({value:field.value,slots:field.inputs.map(el=>el.value).join(''),serialized:new FormData(form).get('code')});
+   field.update({value:'2345'});
+   form.reset();field.update({value:'6789'});
+   await tick();const afterUpdate=read();
+   form.addEventListener('reset',()=>field.update({value:'9876'}),{once:true});
+   form.reset();await tick();const duringReset=read();
+   form.reset();field.update({value:'9876'});
+   await tick();const sameValue=read();
+   form.reset();
+   const first=field.inputs[0];first.value='１２٣۴';
+   first.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:'１２٣۴'}));
+   await tick();const afterEdit=read();
+   form.addEventListener('reset',e=>e.preventDefault(),{once:true});
+   form.reset();await tick();const canceled=read();
+   form.reset();await tick();const reset=read();
+   return {afterUpdate,duringReset,sameValue,afterEdit,canceled,reset,events,complete};
+ });
+ expect(result).toEqual({
+   afterUpdate:{value:'6789',slots:'6789',serialized:'6789'},
+   duringReset:{value:'9876',slots:'9876',serialized:'9876'},
+   sameValue:{value:'9876',slots:'9876',serialized:'9876'},
+   afterEdit:{value:'1234',slots:'1234',serialized:'1234'},
+   canceled:{value:'1234',slots:'1234',serialized:'1234'},
+   reset:{value:'1',slots:'1',serialized:'1'},
+   events:['1234','1'],complete:['1234'],
+ });
+});

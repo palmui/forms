@@ -2,6 +2,7 @@ import IMask, { type InputMask } from 'imask';
 import { createCleanupScope, listenFormReset } from '@palmui/core';
 import { limitText,textLimit } from './length.js';
 import { textMaskValue, type TextMaskOptions } from './input-model.js';
+import { createResetGuard } from './dom-lifecycle.js';
 
 export type TextInputType='text'|'email'|'password'|'search'|'url'|'tel';
 export type FieldAppearance='subtle'|'filled'|'transparent'|'transparent-strong'|'borderless'|'borderless-raised';
@@ -79,13 +80,13 @@ export function mountTextInput(host:HTMLElement,initial:TextInputOptions={}):Tex
   function sync(){
     writing=true;
     try{
-      if(mask){if(options.unmask)mask.unmaskedValue=value;else mask.value=value;display=mask.value;}
+      if(mask){if(options.unmask)mask.unmaskedValue=value;else mask.value=value;display=mask.value;if(input.value!==display)input.value=display;}
       else {display=value;if(input.value!==display)input.value=display;}
       form();validity();
     }finally{writing=false;}
   }
   function publish(next:string){
-    const changed=next!==value;value=next;form();validity();
+    resetGuard.invalidate();const changed=next!==value;value=next;form();validity();
     if(changed&&!disposed)options.onChange?.(value);
   }
   function accept(){
@@ -124,15 +125,16 @@ export function mountTextInput(host:HTMLElement,initial:TextInputOptions={}):Tex
     input.disabled=Boolean(options.disabled);input.readOnly=Boolean(options.readonly);input.required=Boolean(options.required);
     configureMask();sync();
   }
-  function start(){composing=!blocked();}
+  function start(){composing=!blocked();if(composing)resetGuard.invalidate();}
   function end(){if(!composing){sync();return;}composing=false;edit();}
   function focusAdornment(event:PointerEvent){if(event.defaultPrevented||event.button!==0||input.matches(':disabled'))return;const target=event.target as Element|null;if(target?.closest?.('button,a[href],input,select,textarea,[tabindex],[contenteditable="true"]'))return;event.preventDefault();input.focus({preventScroll:true});}
   const listeners=[[input,'compositionstart',start],[input,'compositionend',end],[input,'input',edit],[leading,'pointerdown',focusAdornment],[trailing,'pointerdown',focusAdornment]] as const;
+  const resetGuard=createResetGuard(()=>{
+    if(disposed)return;composing=false;value=baseline;sync();options.onChange?.(value);
+  },()=>{if(disposed)return;if(composing&&!mask){form();validity();}else sync();});
   try{
     for(const [node,event,callback] of listeners){node.addEventListener(event,callback as EventListener);scope.add(()=>node.removeEventListener(event,callback as EventListener));}
-    scope.add(listenFormReset(input,()=>{
-      if(disposed)return;composing=false;value=baseline;sync();options.onChange?.(value);
-    }));
+    scope.add(listenFormReset(input,resetGuard));
     present();
   }catch(cause){disposed=true;scope.dispose();throw cause;}
   return {element:shell,input,leading,trailing,get value(){return value;},get displayValue(){return display;},setAdornments:adornments,
@@ -145,6 +147,7 @@ export function mountTextInput(host:HTMLElement,initial:TextInputOptions={}):Tex
       options=next;value=nextValue;
       if(options.disabled||options.readonly||'value'in patch||previous.mask!==options.mask)composing=false;
       present();
+      if('value'in patch||modeChanged||previous.mask!==options.mask)resetGuard.invalidate();
     },
     destroy(){if(disposed)return;disposed=true;scope.dispose();}
   };

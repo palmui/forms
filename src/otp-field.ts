@@ -110,6 +110,6 @@ export function mountOtpField(host:HTMLElement,initial:OtpFieldOptions={}):OtpFi
       const structural=otpLength(previous.length)!==otpLength(next.length)||previous.type!==next.type||previous.form!==next.form;
       options=next;
       if(structural){build(normalizeOtp(value,length(),options.type).join(''));if(restore&&!options.disabled)binding?.focus(active);}
-      else{presentation();if('value'in patch&&value!==current())binding?.setValue(value);renderDigits();}
+      else{presentation();if('value'in patch)binding?.setValue(value);renderDigits();}
     },destroy};
 }
