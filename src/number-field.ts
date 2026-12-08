@@ -1,7 +1,7 @@
 import { createCleanupScope, listenFormReset } from '@palmui/core';
 import { createNumberController, type NumberOptions, type NumberState } from './number-controller.js';
 import { finiteNumber, parseNumber, stepNumber } from './number.js';
-import { bindTextEditing, on } from './dom-lifecycle.js';
+import { bindTextEditing, on, createResetGuard } from './dom-lifecycle.js';
 import { bindPressRepeat } from './press-repeat.js';
 
 export type NumberFieldStepperStyle='end'|'split'|'stacked'|'none';
@@ -79,7 +79,7 @@ export function mountNumberField(host:HTMLElement,initial:NativeNumberFieldOptio
     if(blocked())return false;
     const next=nextValue(direction,loop,large);
     if(next===parseNumber(state().draft))return false;
-    controller.edit(String(next));return true;
+    resetGuard.invalidate();controller.edit(String(next));return true;
   }
   const dec=bindPressRepeat(decrement,{disabled:blocked,repeat:()=>options.holdToRepeat!==false,step:()=>{move(-1);}});
   const inc=bindPressRepeat(increment,{disabled:blocked,repeat:()=>options.holdToRepeat!==false,step:()=>{move(1);}});
@@ -140,20 +140,21 @@ export function mountNumberField(host:HTMLElement,initial:NativeNumberFieldOptio
   }
   function restore(){input.value=state().draft;sync();}
   function commit(){if(!blocked())controller.commit();sync();}
+  const resetGuard=createResetGuard(()=>{editing?.cancel();controller.reset();sync();},sync);
   try{
-    editing=bindTextEditing(scope,input,()=>{controller.edit(input.value);sync();},restore);
+    editing=bindTextEditing(scope,input,()=>{resetGuard.invalidate();controller.edit(input.value);sync();},restore,resetGuard.invalidate);
     scope.add(controller.subscribe(sync));
-    scope.add(listenFormReset(input,()=>{editing?.cancel();controller.reset();sync();}));
+    scope.add(listenFormReset(input,resetGuard));
     on(scope,input,'compositionstart',()=>{sync();});
     on(scope,input,'compositionend',()=>{sync();});
-    on(scope,input,'blur',()=>{if(editing?.composing){editing.cancel();controller.edit(input.value);}commit();});
+    on(scope,input,'blur',()=>{if(editing?.composing){editing.cancel();resetGuard.invalidate();controller.edit(input.value);}commit();});
     on(scope,input,'change',commit);
     on(scope,input,'keydown',event=>{
       if(event.defaultPrevented||event.isComposing||blocked()||event.ctrlKey||event.metaKey||event.altKey)return;
       if(['ArrowUp','ArrowDown','PageUp','PageDown'].includes(event.key)){
         event.preventDefault();move(event.key==='ArrowUp'||event.key==='PageUp'?1:-1,false,event.shiftKey||event.key.startsWith('Page'));
-      }else if(event.key==='Home'&&min()!==undefined){event.preventDefault();controller.edit(String(min()));}
-      else if(event.key==='End'&&max()!==undefined){event.preventDefault();controller.edit(String(max()));}
+      }else if(event.key==='Home'&&min()!==undefined){event.preventDefault();resetGuard.invalidate();controller.edit(String(min()));}
+      else if(event.key==='End'&&max()!==undefined){event.preventDefault();resetGuard.invalidate();controller.edit(String(max()));}
       else if(event.key==='Enter')commit();
     });
     function wheel(event:WheelEvent){
@@ -169,6 +170,7 @@ export function mountNumberField(host:HTMLElement,initial:NativeNumberFieldOptio
   return {element:root,input,get value(){return state().value;},stepUp:()=>move(1),stepDown:()=>move(-1),focus(){if(!scope.disposed)input.focus({preventScroll:true});},update(patch){
     if(scope.disposed)return;
     options={...options,...patch};
+    if('value'in patch)resetGuard.invalidate();
     if(options.disabled||options.readonly||invalidRange()||'value'in patch)editing?.cancel();
     // Update DOM flags before publishing a configuration snapshot.
     input.disabled=Boolean(options.disabled||invalidRange());input.readOnly=Boolean(options.readonly);

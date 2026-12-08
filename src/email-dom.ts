@@ -1,7 +1,7 @@
 import {createCleanupScope,createStore,listenFormReset,type ReadableStore} from '@palmui/core';
 import {cleanEmail,emailParts,emailDomain,emailDomains,emailSuggestions,validEmail} from './email.js';
 import { createEmailSuggestionPopup, type EmailSuggestionPopupOptions } from './email-popup.js';
-import {assertTextInput,assertHiddenValue,claim,on,preserveAttributes,preserveValidity,blocked,bindTextEditing} from './dom-lifecycle.js';
+import {assertTextInput,assertHiddenValue,claim,on,preserveAttributes,preserveValidity,blocked,bindTextEditing,createResetGuard} from './dom-lifecycle.js';
 
 export interface EmailBindingOptions {
   input:HTMLInputElement;
@@ -54,7 +54,7 @@ export function mountEmailInput(options:EmailBindingOptions):EmailBinding{
   }
   function publish(value:string,notify:boolean){
     if(disposed)return;
-    const previous=store.getSnapshot(),next=make(value);
+    resetGuard.invalidate();const previous=store.getSnapshot(),next=make(value);
     if(next.value!==previous.value||next.domain!==previous.domain||next.valid!==previous.valid)store.setSnapshot(next);
     sync();if(notify&&next.value!==previous.value&&!disposed&&store.getSnapshot()===next)options.onChange?.(next);
   }
@@ -76,6 +76,7 @@ export function mountEmailInput(options:EmailBindingOptions):EmailBinding{
     if(raw.includes('@'))selectedDomain=emailDomain(parts.domain)||parts.domain;
     publish(combined?(parts.localPart?parts.localPart+(selectedDomain?'@'+selectedDomain:''):''):raw,true);
   }
+  const resetGuard=createResetGuard(()=>{selectedDomain=initialDomain;external(baseline,true);popup?.dismiss();},sync);
   try{
     claim(scope,[input,...(domain?[domain]:[]),...(hidden?[hidden]:[])]);
     scope.add(store.destroy);preserveValidity(scope,input);
@@ -93,8 +94,8 @@ export function mountEmailInput(options:EmailBindingOptions):EmailBinding{
       list=doc.createElement('datalist');do{list.id='palm-ui-email-domains-'+ ++sequence;}while(doc.getElementById(list.id));
       input.after(list);scope.add(()=>list?.remove());input.setAttribute('list',list.id);
     }
-    editing=bindTextEditing(scope,input,edit,sync);
-    scope.add(listenFormReset(input,()=>{selectedDomain=initialDomain;external(baseline,true);popup?.dismiss();}));
+    editing=bindTextEditing(scope,input,edit,sync,resetGuard.invalidate);
+    scope.add(listenFormReset(input,resetGuard));
     sync();
   }catch(error){scope.dispose();throw error;}
   return {getSnapshot:store.getSnapshot,subscribe:store.subscribe,setValue(value){if(!disposed)external(value);},setDomain:raw=>setDomain(raw),focus(){if(!disposed)input.focus();},destroy(){if(disposed)return;disposed=true;editing?.cancel();scope.dispose();}};

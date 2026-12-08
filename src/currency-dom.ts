@@ -3,7 +3,7 @@ import {createCurrencyFormat,currencyCaret,finiteAmount,formatCurrencyNumber,nor
 import {stepNumber} from './number.js';
 import {bindPressRepeat} from './press-repeat.js';
 import type {CurrencyFormatOptions} from './types.js';
-import {assertTextInput,assertHiddenValue,claim,on,preserveAttributes,preserveValidity,blocked,bindTextEditing} from './dom-lifecycle.js';
+import {assertTextInput,assertHiddenValue,claim,on,preserveAttributes,preserveValidity,blocked,bindTextEditing,createResetGuard} from './dom-lifecycle.js';
 
 export interface CurrencyBindingOptions extends CurrencyFormatOptions {
   input: HTMLInputElement;
@@ -70,21 +70,22 @@ export function mountCurrencyInput(options:CurrencyBindingOptions):CurrencyBindi
     sync();if(notify&&previous.value!==next.value&&!disposed&&store.getSnapshot()===next)options.onChange?.(next.value);
   }
   function display(value:number|null,notify=false){publish(value,formatCurrencyNumber(value,format,focused),notify);}
-  function setValue(value:number|null){if(disposed)return;editing?.cancel();display(normalizeCurrencyNumber(value,format));}
+  function setValue(value:number|null){if(disposed)return;resetGuard.invalidate();editing?.cancel();display(normalizeCurrencyNumber(value,format));}
   function edit(){
     if(blocked(input)||invalidBounds){sync();return;}
     const raw=input.value,start=input.selectionStart??raw.length,end=input.selectionEnd??start;
     const parsed=parseCurrency(raw,format,options.allowNegative!==false);
     if(!parsed){sync();input.setSelectionRange(Math.min(before.start,input.value.length),Math.min(before.end,input.value.length));return;}
-    const text=focused||parsed.value===undefined?parsed.text:formatCurrencyNumber(parsed.value,format);
+    resetGuard.invalidate();const text=focused||parsed.value===undefined?parsed.text:formatCurrencyNumber(parsed.value,format);
     publish(parsed.value===undefined?store.getSnapshot().value:parsed.value,text,parsed.value!==undefined);
     if(!disposed&&input.matches(':focus'))input.setSelectionRange(currencyCaret(raw,text,start,format),currencyCaret(raw,text,end,format));
   }
   function move(direction:-1|1,large=false):boolean{
     if(disposed||blocked(input)||editing?.composing)return false;
     const next=nextValue(direction,large);if(next===null||next===store.getSnapshot().value)return false;
-    display(next,true);return true;
+    resetGuard.invalidate();display(next,true);return true;
   }
+  const resetGuard=createResetGuard(()=>{editing?.cancel();display(baseline,true);},sync);
   try{
     claim(scope,[input,hidden,...buttons]);scope.add(store.destroy);preserveValidity(scope,input);
     preserveAttributes(scope,input,['role','inputmode','aria-valuemin','aria-valuemax','aria-valuenow']);preserveAttributes(scope,hidden,['disabled']);
@@ -92,7 +93,7 @@ export function mountCurrencyInput(options:CurrencyBindingOptions):CurrencyBindi
     if(lower!==undefined)input.setAttribute('aria-valuemin',String(lower));else input.removeAttribute('aria-valuemin');
     if(upper!==undefined)input.setAttribute('aria-valuemax',String(upper));else input.removeAttribute('aria-valuemax');
     for(const button of buttons)preserveAttributes(scope,button,['disabled']);
-    editing=bindTextEditing(scope,input,edit,sync);
+    editing=bindTextEditing(scope,input,edit,sync,resetGuard.invalidate);
     on(scope,input,'beforeinput',()=>{before={start:input.selectionStart??0,end:input.selectionEnd??0};});
     on(scope,input,'focus',()=>{
       focused=true;
@@ -122,7 +123,7 @@ export function mountCurrencyInput(options:CurrencyBindingOptions):CurrencyBindi
         on(scope,button,'click',()=>{move(direction);});
       }
     }
-    scope.add(listenFormReset(input,()=>{editing?.cancel();display(baseline,true);}));
+    scope.add(listenFormReset(input,resetGuard));
     sync();
   }catch(error){scope.dispose();throw error;}
   return {getSnapshot:store.getSnapshot,subscribe:store.subscribe,setValue,step:move,focus(){if(!disposed)input.focus();},destroy(){if(disposed)return;disposed=true;editing?.cancel();scope.dispose();}};

@@ -2,7 +2,7 @@ import {createCleanupScope,createStore,listenFormReset,type ReadableStore} from 
 import {parseDigits,parseIncompletePhoneNumber} from 'libphonenumber-js/min';
 import {phoneCountry,phoneCountries,readPhone,maskPhone,phonePlaceholder} from './phone.js';
 import type {PhoneCountry,PhoneInputState} from './types.js';
-import {assertTextInput,assertHiddenValue,claim,on,preserveAttributes,preserveValidity,blocked,bindTextEditing} from './dom-lifecycle.js';
+import {assertTextInput,assertHiddenValue,claim,on,preserveAttributes,preserveValidity,blocked,bindTextEditing,createResetGuard} from './dom-lifecycle.js';
 
 export interface PhoneBindingOptions {
   input: HTMLInputElement;
@@ -50,7 +50,7 @@ export function mountPhoneInput(options:PhoneBindingOptions):PhoneBinding{
   }
   function publish(next:PhoneInputState,notify:boolean){
     if(disposed)return;
-    const previous=store.getSnapshot();
+    resetGuard.invalidate();const previous=store.getSnapshot();
     if(Object.keys(next).some(key=>next[key as keyof PhoneInputState]!==previous[key as keyof PhoneInputState]))store.setSnapshot(Object.freeze(next));
     sync();
     if(notify&&!disposed&&store.getSnapshot()===next&&(previous.value!==next.value||previous.country!==next.country))options.onChange?.(next);
@@ -73,11 +73,12 @@ export function mountPhoneInput(options:PhoneBindingOptions):PhoneBinding{
   function setCountry(next:PhoneCountry,notify=false){
     if(disposed)return;
     if(!allowed.has(next))throw new RangeError('Unsupported phone country');
-    if(country===next){sync();return;}
+    resetGuard.invalidate();if(country===next){sync();return;}
     editing?.cancel();const national=store.getSnapshot().nationalNumber;country=next;
     adopt(national,true,notify);
   }
   function edit(){adopt(input.value,true,true,input.selectionStart??input.value.length);}
+  const resetGuard=createResetGuard(()=>{editing?.cancel();country=baselineCountry;adopt(initial,false,true);},sync);
   try{
     claim(scope,[input,hidden,...(countrySelect?[countrySelect]:[])]);scope.add(store.destroy);
     preserveAttributes(scope,input,['placeholder','inputmode']);preserveAttributes(scope,hidden,['disabled']);preserveValidity(scope,input);
@@ -89,7 +90,7 @@ export function mountPhoneInput(options:PhoneBindingOptions):PhoneBinding{
       countrySelect.replaceChildren(...countries.map(country=>{const option=doc.createElement('option');option.value=country.code;option.textContent=country.name+' '+country.callingCode;return option;}));
       on(scope,countrySelect,'change',()=>{if(blocked(input)){sync();return;}setCountry(countrySelect.value as PhoneCountry,true);});
     }
-    editing=bindTextEditing(scope,input,edit,sync);
+    editing=bindTextEditing(scope,input,edit,sync,resetGuard.invalidate);
     on(scope,input,'beforeinput',event=>{
       const e=event as InputEvent;
       if(editing?.composing||e.isComposing||blocked(input)||!e.cancelable||input.selectionStart!==input.selectionEnd)return;
@@ -103,7 +104,7 @@ export function mountPhoneInput(options:PhoneBindingOptions):PhoneBinding{
       e.preventDefault();const raw=input.value.slice(0,index)+input.value.slice(index+1);
       adopt(raw,true,true,backward?index:caret);
     });
-    scope.add(listenFormReset(input,()=>{editing?.cancel();country=baselineCountry;adopt(initial,false,true);}));
+    scope.add(listenFormReset(input,resetGuard));
     adopt(initial);
   }catch(error){scope.dispose();throw error;}
   return {getSnapshot:store.getSnapshot,subscribe:store.subscribe,setValue(value){if(disposed)return;editing?.cancel();adopt(value);},setCountry:next=>setCountry(next),focus(){if(!disposed)input.focus();},destroy(){if(disposed)return;disposed=true;editing?.cancel();scope.dispose();}};

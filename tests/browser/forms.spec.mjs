@@ -208,3 +208,29 @@ test('currency replaces the full formatted value on first focus and fill',async(
  await input.fill('7.25');
  expect(await page.evaluate(()=>window.amount.getSnapshot().value)).toBe(7.25);
 });
+
+test('deferred native resets cannot replace newer email, phone, currency or password values',async({page})=>{
+ const result=await page.evaluate(async()=>{
+   const form=document.querySelector('#form'),tick=()=>new Promise(resolve=>setTimeout(resolve,30));
+   const read=()=>{const data=new FormData(form);return {
+     email:data.get('email'),address:data.get('address'),domain:document.querySelector('#domain').value,
+     phone:data.get('phone'),country:document.querySelector('#country').value,
+     amount:data.get('amount'),password:data.get('password')
+   }};
+   function write(){
+     window.email.setValue('Case@example.net');
+     window.combined.setValue('Other@example.net');
+     window.phone.setValue('+442079460018');
+     window.amount.setValue(42.25);
+     window.password.setValue('new-password');
+   }
+   form.reset();write();await tick();const afterUpdate=read();
+   form.addEventListener('reset',write,{once:true});form.reset();await tick();const duringReset=read();
+   form.reset();write();await tick();const sameValue=read();
+   form.addEventListener('reset',event=>event.preventDefault(),{once:true});form.reset();await tick();const canceled=read();
+   form.reset();await tick();const reset=read();
+   return {afterUpdate,duringReset,sameValue,canceled,reset};
+ });
+ const expected={email:'Case@example.net',address:'Other@example.net',domain:'example.net',phone:'+442079460018',country:'GB',amount:'42.25',password:'new-password'};
+ expect(result).toEqual({afterUpdate:expected,duringReset:expected,sameValue:expected,canceled:expected,reset:{email:'',address:'',domain:'example.com',phone:'',country:'US',amount:'12.5',password:''}});
+});

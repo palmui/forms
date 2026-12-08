@@ -2,7 +2,7 @@ import {createCleanupScope,listenFormReset,type ReadableStore} from '@palmui/cor
 import {createPasswordAssessment} from './password-assessment.js';
 import {localPasswordEstimator} from './password-presentation.js';
 import type {PasswordStrengthEstimator,PasswordStrengthState} from './password.types.js';
-import {assertTextInput,claim,on,preserveAttributes,blocked,bindTextEditing} from './dom-lifecycle.js';
+import {assertTextInput,claim,on,preserveAttributes,blocked,bindTextEditing,createResetGuard} from './dom-lifecycle.js';
 
 export interface PasswordBindingOptions {
   input: HTMLInputElement;
@@ -31,8 +31,9 @@ export function mountPasswordInput(options:PasswordBindingOptions):PasswordBindi
     if(toggle){toggle.setAttribute('aria-pressed',String(visible));toggle.setAttribute('aria-label',visible?options.hideLabel??'Скрыть пароль':options.showLabel??'Показать пароль');toggle.disabled=input.matches(':disabled');}
   }
   function evaluate(){if(!disposed)assessment.evaluate(input.value,{enabled:options.strength!==false,debounce:options.debounce,estimator:options.estimator??localPasswordEstimator,userInputs:options.userInputs});}
-  function edit(){accepted=input.value;evaluate();}
+  function edit(){resetGuard.invalidate();accepted=input.value;evaluate();}
   function restore(){if(!disposed)input.value=accepted;}
+  const resetGuard=createResetGuard(()=>{editing?.cancel();accepted=baseline;input.value=baseline;setVisible(false);evaluate();},()=>{if(!editing?.composing)restore();});
   try{
     claim(scope,[input,...(toggle?[toggle]:[])]);scope.add(assessment.destroy);
     preserveAttributes(scope,input,['type','id']);
@@ -45,9 +46,9 @@ export function mountPasswordInput(options:PasswordBindingOptions):PasswordBindi
       on(scope,toggle,'click',()=>{if(!input.matches(':disabled'))setVisible(!visible);});
     }
     scope.add(assessment.subscribe(()=>options.onStrengthChange?.(assessment.getSnapshot())));
-    editing=bindTextEditing(scope,input,edit,restore);
-    scope.add(listenFormReset(input,()=>{editing?.cancel();accepted=baseline;input.value=baseline;setVisible(false);evaluate();}));
+    editing=bindTextEditing(scope,input,edit,restore,resetGuard.invalidate);
+    scope.add(listenFormReset(input,resetGuard));
     setVisible(false);evaluate();
   }catch(error){scope.dispose();throw error;}
-  return {getSnapshot:assessment.getSnapshot,subscribe:assessment.subscribe,setValue(value){if(disposed)return;editing?.cancel();accepted=value;input.value=value;evaluate();},setVisible,focus(){if(!disposed)input.focus();},destroy(){if(disposed)return;disposed=true;editing?.cancel();scope.dispose();}};
+  return {getSnapshot:assessment.getSnapshot,subscribe:assessment.subscribe,setValue(value){if(disposed)return;resetGuard.invalidate();editing?.cancel();accepted=value;input.value=value;evaluate();},setVisible,focus(){if(!disposed)input.focus();},destroy(){if(disposed)return;disposed=true;editing?.cancel();scope.dispose();}};
 }

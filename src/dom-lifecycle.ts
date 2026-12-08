@@ -30,9 +30,9 @@ export function assertHiddenValue(input:HTMLInputElement,hidden:HTMLInputElement
 }
 export function blocked(input:HTMLInputElement):boolean{return input.matches(':disabled')||input.readOnly;}
 /** Avoid treating composition fragments as complete edits. Programmatic updates can invalidate a pending composition. */
-export function bindTextEditing(scope:CleanupScope,input:HTMLInputElement,edit:()=>void,restore:()=>void) {
+export function bindTextEditing(scope:CleanupScope,input:HTMLInputElement,edit:()=>void,restore:()=>void,onCompositionStart?:()=>void) {
   let composing=false;
-  on(scope,input,'compositionstart',()=>{composing=!blocked(input);});
+  on(scope,input,'compositionstart',()=>{composing=!blocked(input);if(composing)onCompositionStart?.();});
   on(scope,input,'compositionend',()=>{
     if(!composing){restore();return;}
     composing=false;if(blocked(input))restore();else edit();

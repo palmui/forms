@@ -46,3 +46,22 @@ test('throwing repeat callbacks release captured pointer and window listeners',a
    await page.mouse.up();
  }finally{await page.evaluate(()=>{window.restoreRepeatListeners();window.repeatTest.binding.destroy();window.repeatTest.button.remove();});}
 });
+
+test('number field keeps a newer value or draft across native reset',async({page})=>{
+ const result=await page.evaluate(async()=>{
+   const {field}=window.api,form=document.querySelector('#form'),tick=()=>new Promise(resolve=>setTimeout(resolve,30));
+   const read=()=>[field.value,field.input.value,new FormData(form).get('amount')];
+   field.update({value:2});
+   form.reset();field.update({value:3});
+   await tick();const afterUpdate=read();
+   form.addEventListener('reset',()=>field.update({value:4}),{once:true});
+   form.reset();await tick();const duringReset=read();
+   form.reset();field.update({value:4});await tick();const sameValue=read();
+   form.reset();field.input.value='broken';field.input.dispatchEvent(new InputEvent('input',{bubbles:true}));
+   await tick();const draft=read();
+   const invalid=!field.input.validity.valid;
+   form.reset();await tick();const reset=read();
+   return {afterUpdate,duringReset,sameValue,draft,invalid,reset};
+ });
+ expect(result).toEqual({afterUpdate:[3,'3','3'],duringReset:[4,'4','4'],sameValue:[4,'4','4'],draft:[4,'broken','broken'],invalid:true,reset:[0.1,'0.1','0.1']});
+});
