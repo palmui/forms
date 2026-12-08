@@ -96,11 +96,16 @@ export function mountCurrencyInput(options:CurrencyBindingOptions):CurrencyBindi
     on(scope,input,'beforeinput',()=>{before={start:input.selectionStart??0,end:input.selectionEnd??0};});
     on(scope,input,'focus',()=>{
       focused=true;
-      const current=store.getSnapshot(),start=input.selectionStart??current.draft.length,end=input.selectionEnd??start;
-      if(parseCurrency(current.draft,format,options.allowNegative!==false)?.value!==undefined){
+      const current=store.getSnapshot();
+      // Let the browser finish focus/selection first. A synchronous value
+      // rewrite can collapse select-all (including autofill and paste).
+      queueMicrotask(()=>{
+        if(disposed||!focused||!input.matches(':focus')||editing?.composing||store.getSnapshot()!==current||input.value!==current.draft)return;
+        if(parseCurrency(current.draft,format,options.allowNegative!==false)?.value===undefined)return;
+        const start=input.selectionStart??current.draft.length,end=input.selectionEnd??start,direction=input.selectionDirection??'none';
         display(current.value);
-        if(!disposed&&input.matches(':focus'))input.setSelectionRange(currencyCaret(current.draft,input.value,start,format),currencyCaret(current.draft,input.value,end,format));
-      }
+        if(!disposed&&input.matches(':focus'))input.setSelectionRange(currencyCaret(current.draft,input.value,start,format),currencyCaret(current.draft,input.value,end,format),direction);
+      });
     });
     on(scope,input,'blur',()=>{focused=false;const wasComposing=editing?.composing;editing?.cancel();const current=store.getSnapshot();if(wasComposing||blocked(input)||parseCurrency(current.draft,format,options.allowNegative!==false)?.value!==undefined)display(current.value);else sync();});
     on(scope,input,'keydown',event=>{

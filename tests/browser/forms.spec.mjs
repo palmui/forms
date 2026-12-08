@@ -192,3 +192,19 @@ test('email and OTP subscribers may dispose bindings during edit without overwri
  });
  expect(result).toEqual({domain:'original.org',emailValidity:'original email validity',otpValidity:'original otp validity'});
 });
+
+test('currency replaces the full formatted value on first focus and fill',async({page})=>{
+ const input=page.getByRole('spinbutton',{name:'Amount'});
+ await expect(input).not.toBeFocused();
+ await page.evaluate(()=>window.amount.setValue(1));
+ await expect(input).toHaveValue('1.00');
+ // fill() selects the existing text while focusing a previously blurred input.
+ await input.fill('12.50');
+ await expect(input).toHaveValue('12.50');
+ expect(await page.evaluate(()=>window.amount.getSnapshot().value)).toBe(12.5);
+ expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('amount'))).toBe('12.5');
+ await page.getByRole('button',{name:'Reset'}).focus();
+ await expect(input).toHaveValue('12.50');
+ await input.fill('7.25');
+ expect(await page.evaluate(()=>window.amount.getSnapshot().value)).toBe(7.25);
+});
