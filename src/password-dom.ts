@@ -40,7 +40,11 @@ export function mountPasswordInput(options:PasswordBindingOptions):PasswordBindi
     scope.add(()=>{accepted='';});
     if(toggle){
       preserveAttributes(scope,toggle,['aria-label','aria-pressed','aria-controls','disabled']);
-      if(!input.id){do{input.id='palm-ui-password-'+ ++sequence;}while(input.ownerDocument.getElementById(input.id)!==input);}
+      if(!input.id){
+        const tree=input.getRootNode() as Document|ShadowRoot;
+        let id:string;do{id='palm-ui-password-'+ ++sequence;}while(tree.getElementById(id));
+        input.id=id;
+      }
       toggle.setAttribute('aria-controls',input.id);
       on(scope,toggle,'pointerdown',event=>{if(input.matches(':focus'))event.preventDefault();});
       on(scope,toggle,'click',()=>{if(!input.matches(':disabled'))setVisible(!visible);});

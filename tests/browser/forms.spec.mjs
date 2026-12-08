@@ -234,3 +234,26 @@ test('deferred native resets cannot replace newer email, phone, currency or pass
  const expected={email:'Case@example.net',address:'Other@example.net',domain:'example.net',phone:'+442079460018',country:'GB',amount:'42.25',password:'new-password'};
  expect(result).toEqual({afterUpdate:expected,duringReset:expected,sameValue:expected,canceled:expected,reset:{email:'',address:'',domain:'example.com',phone:'',country:'US',amount:'12.5',password:''}});
 });
+
+test('native password generates local IDs and restores original attributes in shadow roots',async({page})=>{
+ const result=await page.evaluate(async()=>{
+   const {mountPasswordInput}=await import('/dist/index.js');
+   const records=[];
+   for(const mode of ['open','closed']){
+     const host=document.createElement('div');document.body.append(host);
+     const tree=host.attachShadow({mode}),input=document.createElement('input'),toggle=document.createElement('button');
+     input.type='password';input.value='example';toggle.type='button';tree.append(input,toggle);
+     const binding=mountPasswordInput({input,toggle,strength:false});
+     try{
+       const local=tree.getElementById(input.id)===input;
+       const controls=toggle.getAttribute('aria-controls')===input.id;
+       toggle.click();
+       const visible=input.type==='text';
+       binding.destroy();
+       records.push({local,controls,visible,restored:!input.id&&!toggle.hasAttribute('aria-controls')&&input.type==='password'});
+     }finally{binding.destroy();host.remove();}
+   }
+   return records;
+ });
+ expect(result).toEqual(Array.from({length:2},()=>({local:true,controls:true,visible:true,restored:true})));
+});
