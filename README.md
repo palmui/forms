@@ -57,3 +57,22 @@ Currency bindings accept optional `holdToRepeat: true`. Repetition uses the same
 ### Native PasswordInput field
 
 `mountPasswordField(host, options)` composes Field, TextInput and the shared password assessment. It supports masked/visible text, adornments, underline variant, character counter, segmented/progress strength display, optional debounce and a custom cancellable estimator. The default estimator is lazy and local. Form reset restores the original value and hides the password. Only score/status are published by the assessment; callers should not store or log password values. `update` accepts partial settings, `setVisible` changes visibility silently, and `destroy` cancels outstanding assessment work and releases DOM ownership.
+
+## Mention input
+
+Use the independent [MentionJS](https://github.com/Shelamkoff/mentionjs) 2.x engine with a Palm UI textarea or contenteditable element. The adapter does not duplicate mention parsing, async search, selection or editor lifecycle.
+
+```ts
+import MentionJS from '@shelamkoff/mentionjs';
+import '@shelamkoff/mentionjs/dist/mention.min.css';
+import '@palmui/forms/mention-input.css';
+import { mountMentionInput } from '@palmui/forms/mention';
+
+const binding = mountMentionInput(textarea, (element, options: MentionJS.MentionJSOptions) => new MentionJS(element, options), {
+  searchFunction: async query => users.filter(user => user.name.toLowerCase().includes(query.toLowerCase())),
+});
+// Read committed mentions with binding.instance.getMentions().
+// On teardown: binding.destroy();
+```
+
+Install MentionJS separately. Apply Palm tokens to the document root because MentionJS renders its dropdown in the document body. For contenteditable, add the `palm-ui-mention-editor` class. The engine's programmatic input events are enabled by default; pass false to opt out.

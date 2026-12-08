@@ -83,7 +83,12 @@
       "types": "./dist/search-input.d.ts",
       "import": "./dist/search-input.js",
       "default": "./dist/search-input.js"
-    }
+    },
+    "./mention": {
+      "types": "./dist/mention.d.ts",
+      "import": "./dist/mention.js"
+    },
+    "./mention-input.css": "./styles/mention-input.css"
   },
   "sideEffects": [
     "**/*.css"

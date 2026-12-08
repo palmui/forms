@@ -1,0 +1,34 @@
+.mention-dropdown.palm-ui-mention-dropdown[data-mention-type] {
+  z-index: var(--palm-layer-dropdown);
+  padding: var(--palm-space-1);
+  border: var(--palm-control-border-width) solid var(--palm-dropdown-menu-border);
+  border-radius: var(--palm-dropdown-menu-radius);
+  background: var(--palm-dropdown-menu-background);
+  color: var(--palm-dropdown-menu-foreground);
+  font: var(--palm-font-size-sm)/var(--palm-font-leading-body) var(--palm-font-family-sans);
+  box-shadow: none;
+  scrollbar-width: thin;
+}
+.mention-dropdown.palm-ui-mention-dropdown[data-mention-type] .mention-item {
+  min-block-size: 40px;
+  padding: var(--palm-space-2);
+  gap: var(--palm-space-2);
+  border: 0;
+  border-radius: var(--palm-radius-sm);
+}
+.mention-dropdown.palm-ui-mention-dropdown[data-mention-type] .mention-item:is(:hover, .mention-active) {
+  background: var(--palm-dropdown-menu-hover);
+}
+.mention-dropdown.palm-ui-mention-dropdown[data-mention-type] :is(.mention-name, .mention-details, .mention-avatar-placeholder) {
+  font: inherit;
+}
+.mention-dropdown.palm-ui-mention-dropdown[data-mention-type] .mention-name { color: var(--palm-color-text-primary); font-weight: var(--palm-font-weight-medium); }
+.mention-dropdown.palm-ui-mention-dropdown[data-mention-type] :is(.mention-details, .mention-no-results, .mention-loading .mention-item) { color: var(--palm-color-text-muted); }
+.mention-dropdown.palm-ui-mention-dropdown[data-mention-type] .mention-avatar-placeholder { background: var(--palm-color-bg-selected); color: var(--palm-color-text-primary); }
+.mention-dropdown.palm-ui-mention-dropdown[data-mention-type]::-webkit-scrollbar-thumb { background: var(--palm-color-border-subtle); }
+.palm-ui-mention-editor span.mention[data-mentionjs-token="true"] { color: var(--palm-color-accent-text); }
+.palm-ui-mention-editor span.mention.active[data-mentionjs-token="true"] { background: var(--palm-color-bg-selected); }
+@media (prefers-reduced-motion: reduce) {
+  .mention-dropdown.palm-ui-mention-dropdown[data-mention-type],
+  .mention-dropdown.palm-ui-mention-dropdown[data-mention-type] .mention-item { transition: none; }
+}

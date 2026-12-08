@@ -50,3 +50,5 @@ export * from './otp-field.js';
 export { passwordStrengthPresentation, passwordStrengthLabels } from './password-presentation.js';
 export type { PasswordStrengthLabels } from './password-presentation.js';
 export * from './password-field.js';
+
+export * from './mention.js';
