@@ -33,7 +33,8 @@
 .palm-ui-phone-input__calling-code { font-size: var(--palm-font-size-md); font-weight: var(--palm-font-weight-bold); color: var(--palm-field-foreground); font-variant-numeric: tabular-nums; }
 .palm-ui-phone-input__country-value--animated > :is(.palm-ui-phone-input__country-display, .palm-ui-phone-input__calling-code) { animation: palm-ui-phone-prefix-pop var(--palm-phone-input-prefix-motion-duration) var(--palm-phone-input-prefix-motion-easing) both; transform-origin: center; }
 @keyframes palm-ui-phone-prefix-pop { from { transform: scale(.4) rotate(-20deg); } to { transform: none; } }
-.palm-ui-phone-input__country .palm-ui-typeahead-select-content { min-inline-size: min(18rem, calc(100vw - var(--palm-space-6))); }
+/* Give both renderers the same initial measured width; long country names truncate within their row. */
+.palm-ui-phone-input__country .palm-ui-typeahead-select-content { inline-size: min(18rem, calc(100vw - var(--palm-space-6))); min-inline-size: min(18rem, calc(100vw - var(--palm-space-6))); }
 .palm-ui-phone-input__country-option { display: flex; align-items: center; justify-content: space-between; flex: 1; min-inline-size: 0; gap: var(--palm-space-4); }
 .palm-ui-phone-input__country-option > span:first-child { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palm-ui-phone-input__option-code { flex-shrink: 0; color: var(--palm-select-muted); font-variant-numeric: tabular-nums; }
