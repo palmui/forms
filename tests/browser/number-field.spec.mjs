@@ -24,7 +24,6 @@ test('layout changes preserve input identity; holding repeats and releasing stop
 
 test('throwing repeat callbacks release captured pointer and window listeners',async({page})=>{
  await page.clock.install();
- const errors=[];page.on('pageerror',error=>errors.push(error.message));
  const baseline=await page.evaluate(async()=>{
    const {bindPressRepeat}=await import('/dist/index.js');
    const button=document.createElement('button');button.textContent='Repeat test';document.body.append(button);
@@ -39,12 +38,11 @@ test('throwing repeat callbacks release captured pointer and window listeners',a
  expect(baseline).toBe(0);
  try{
    const button=page.getByRole('button',{name:'Repeat test'});await button.hover();await page.mouse.down();
-   await page.clock.runFor(450);
+   await expect(page.clock.runFor(450)).rejects.toThrow('repeat failure');
    expect(await page.evaluate(()=>window.repeatTest.calls())).toBe(2);
    expect(await page.evaluate(()=>[...window.repeatRemoved].sort())).toEqual(['blur','pointercancel','pointermove','pointerup']);
    await page.clock.runFor(1000);
    expect(await page.evaluate(()=>window.repeatTest.calls())).toBe(2);
-   expect(errors).toContain('repeat failure');
    await page.mouse.up();
  }finally{await page.evaluate(()=>{window.restoreRepeatListeners();window.repeatTest.binding.destroy();window.repeatTest.button.remove();});}
 });
