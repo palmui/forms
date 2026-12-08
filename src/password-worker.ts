@@ -19,16 +19,24 @@ export function createPasswordWorkerEstimator(createWorker: () => Worker, progre
   function fail(error: Error) {
     if (current) { detach(current); current.reject(error); current = undefined }
     if (queued) { detach(queued); queued.reject(error); queued = undefined }
-    worker?.terminate(); worker = undefined; inFlight = undefined
+    const previous = worker
+    worker = undefined; inFlight = undefined
+    if (previous) {
+      previous.onmessage = null
+      previous.onerror = null
+      previous.onmessageerror = null
+      previous.terminate()
+    }
   }
   function flush() {
     if (disposed || inFlight !== undefined || !queued) return
     try {
       if (!worker) {
-        worker = createWorker()
-        worker.onmessage = ({ data }: MessageEvent<StrengthResponse>) => {
-          if (disposed || !data || typeof data !== 'object' || data.id !== inFlight?.id) return
+        const instance = createWorker()
+        worker = instance
+        instance.onmessage = ({ data }: MessageEvent<StrengthResponse>) => {
           const completed = inFlight
+          if (disposed || worker !== instance || !completed || !data || typeof data !== 'object' || data.id !== completed.id) return
           inFlight = undefined
           if (current) {
             const job = current; current = undefined; detach(job)
@@ -40,8 +48,13 @@ export function createPasswordWorkerEstimator(createWorker: () => Worker, progre
           }
           flush()
         }
-        worker.onerror = event => { event.preventDefault(); fail(new Error('Password estimate worker unavailable')) }
-        worker.onmessageerror = () => fail(new Error('Invalid password estimate response'))
+        instance.onerror = event => {
+          if (disposed || worker !== instance) return
+          event.preventDefault(); fail(new Error('Password estimate worker unavailable'))
+        }
+        instance.onmessageerror = () => {
+          if (!disposed && worker === instance) fail(new Error('Invalid password estimate response'))
+        }
       }
       current = queued; queued = undefined; inFlight = { id: current.id, generation: current.context.generation }
       const request: StrengthRequest = { id: current.id, value: current.value, userInputs: [...current.context.userInputs] }

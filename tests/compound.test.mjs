@@ -59,3 +59,30 @@ test('password clear does not cancel a newer reentrant estimate; observer errors
  assessment.clear();await turn();assert.deepEqual(assessment.getSnapshot(),{status:'ready',score:3});assert.ok(errors.length>=2);
  assessment.destroy();
 });
+
+test('retired password workers cannot reject newer jobs or report idle responses',async()=>{
+ const workers=[],updates=[];
+ const estimator=createPasswordWorkerEstimator(()=>{
+   const sent=[],worker={sent,terminated:0,postMessage(message){sent.push(message)},terminate(){this.terminated++}};
+   workers.push(worker);return worker;
+ },(score,generation)=>updates.push([score,generation]));
+ const context=generation=>({signal:new AbortController().signal,userInputs:[],generation});
+ const first=estimator.estimate('first',context(1)),old=workers[0];
+ const staleMessage=old.onmessage,staleError=old.onerror,staleDecodeError=old.onmessageerror;
+ old.onerror({preventDefault(){}});
+ await assert.rejects(first,/worker unavailable/);
+ assert.equal(old.terminated,1);
+ assert.equal(old.onmessage,null);assert.equal(old.onerror,null);assert.equal(old.onmessageerror,null);
+ const second=estimator.estimate('second',context(2)),live=workers[1];
+ staleError({preventDefault(){throw Error('obsolete error was processed')}});
+ staleDecodeError();
+ staleMessage({data:{id:live.sent[0].id,score:0}});
+ assert.equal(live.terminated,0);
+ live.onmessage({data:{id:live.sent[0].id,score:4}});
+ assert.equal(await second,4);
+ assert.doesNotThrow(()=>live.onmessage({data:{score:1}}));
+ assert.deepEqual(updates,[]);
+ estimator.dispose();estimator.dispose();
+ assert.equal(live.terminated,1);
+ assert.equal(live.onmessage,null);assert.equal(live.onerror,null);assert.equal(live.onmessageerror,null);
+});
