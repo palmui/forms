@@ -17,20 +17,44 @@ test('email suggestions preserve local-part and deduplicate normalized domains',
  assert.deepEqual(emailSuggestions('x@example.com',['example.com']),[]);
 });
 test('password assessment aborts stale work and only publishes the current ready result',async()=>{
- const c=createPasswordAssessment();let resolveOld,resolveNew,oldSignal;
- const estimator=(value,ctx)=>new Promise(resolve=>{if(value==='old'){resolveOld=resolve;oldSignal=ctx.signal;}else resolveNew=resolve;});
- c.evaluate('old',{estimator});c.evaluate('new',{estimator});
- assert.equal(oldSignal.aborted,true);resolveNew(4);await turn();resolveOld(1);await turn();
- assert.deepEqual(c.getSnapshot(),{status:'ready',score:4});
- assert.equal(JSON.stringify(c.getSnapshot()).includes('new'),false);
- c.clear();assert.deepEqual(c.getSnapshot(),{status:'idle',score:null});c.destroy();
+ const c=createPasswordAssessment(),seen=[],jobs=[];
+ const estimator=(value,ctx)=>new Promise(resolve=>jobs.push({value,signal:ctx.signal,resolve}));
+ const stop=c.subscribe(()=>seen.push(c.getSnapshot()));
+ try{
+  c.evaluate('old',{estimator});c.evaluate('new',{estimator});
+  assert.deepEqual(jobs.map(job=>job.value),['old','new']);
+  assert.equal(jobs[0].signal.aborted,true);assert.equal(jobs[1].signal.aborted,false);
+  assert.deepEqual(c.getSnapshot(),{status:'pending',score:null});
+  jobs[0].resolve(1);await turn();
+  assert.deepEqual(c.getSnapshot(),{status:'pending',score:null});
+  assert.deepEqual(seen.filter(state=>state.status==='ready'),[]);
+  jobs[1].resolve(4);await turn();
+  assert.deepEqual(c.getSnapshot(),{status:'ready',score:4});
+  assert.deepEqual(seen.filter(state=>state.status==='ready'),[{status:'ready',score:4}]);
+  assert.ok(seen.length>0);
+  for(const state of seen){assert.ok(Object.isFrozen(state));assert.deepEqual(Object.keys(state).sort(),['score','status']);}
+  c.clear();assert.deepEqual(c.getSnapshot(),{status:'idle',score:null});
+ }finally{stop();c.destroy();}
 });
 test('password debounce, invalid scores and disposal are deterministic',async()=>{
  const c=createPasswordAssessment();let calls=0;
- c.evaluate('one',{estimator:()=>{calls++;return 1},debounce:20});c.clear();
- await new Promise(resolve=>setTimeout(resolve,30));assert.equal(calls,0);
- c.evaluate('two',{estimator:()=>5});await turn();assert.equal(c.getSnapshot().status,'error');
- c.destroy();c.destroy();c.evaluate('three',{estimator:()=>{calls++;return 2}});assert.equal(calls,0);
+ try{
+  const delayed=()=>{calls++;return 1};
+  c.evaluate('one',{estimator:delayed,debounce:20});
+  assert.equal(calls,0);assert.deepEqual(c.getSnapshot(),{status:'pending',score:null});
+  c.clear();
+  await new Promise(resolve=>setTimeout(resolve,30));assert.equal(calls,0);
+  assert.deepEqual(c.getSnapshot(),{status:'idle',score:null});
+  let entered;const started=new Promise(resolve=>{entered=resolve;});
+  c.evaluate('two',{estimator:()=>{entered();return delayed()},debounce:20});
+  assert.equal(calls,0);
+  await started;await turn();assert.equal(calls,1);
+  assert.deepEqual(c.getSnapshot(),{status:'ready',score:1});
+  for(const invalid of [-1,5,NaN,Infinity,2.5]){
+   c.evaluate('invalid',{estimator:()=>invalid});await turn();assert.deepEqual(c.getSnapshot(),{status:'error',score:null});
+  }
+  c.destroy();c.destroy();c.evaluate('three',{estimator:delayed});assert.equal(calls,1);
+ }finally{c.destroy();}
 });
 test('worker transport handles cancellation, latest queued job and teardown',async()=>{
  const sent=[];let terminated=0;
@@ -108,4 +132,22 @@ test('OTP IME commits once for both input/compositionend orderings and retires c
  assert.equal(c.end(3),true);
  assert.equal(c.input(3,event('insertText')),'edit');
  assert.equal(c.input(3,event('insertCompositionText')),'edit');
+});
+
+test('password assessment retains scores only for identical evaluation configuration',async()=>{
+ const assessment=createPasswordAssessment(),jobs=[];
+ const estimator=(value,context)=>new Promise(resolve=>jobs.push({value,context,resolve}));
+ const config={estimator,userInputs:['fixture-account']};
+ try{
+  assessment.evaluate('first',config);jobs[0].resolve(3);await turn();
+  assert.deepEqual(assessment.getSnapshot(),{status:'ready',score:3});
+  assessment.evaluate('second',{...config,userInputs:['fixture-account']});
+  assert.deepEqual(assessment.getSnapshot(),{status:'pending',score:3});
+  assessment.evaluate('third',{...config,userInputs:['other-account']});
+  assert.equal(jobs[1].context.signal.aborted,true);
+  assert.deepEqual(assessment.getSnapshot(),{status:'pending',score:null});
+  assert.deepEqual(jobs[2].context.userInputs,['other-account']);
+  jobs[1].resolve(4);await turn();assert.deepEqual(assessment.getSnapshot(),{status:'pending',score:null});
+  jobs[2].resolve(2);await turn();assert.deepEqual(assessment.getSnapshot(),{status:'ready',score:2});
+ }finally{assessment.destroy();}
 });
