@@ -10,7 +10,7 @@ const outputRoot = resolve('coverage/browser');
 await rm(outputRoot, { recursive: true, force: true });
 const cli = require.resolve('@playwright/test/cli');
 const run = spawnSync(process.execPath, [
-  cli, 'test', ...["tests/browser/forms.spec.mjs","tests/browser/number-field.spec.mjs","tests/browser/otp-field.spec.mjs","tests/browser/password-field.spec.mjs","tests/browser/search-input.spec.mjs","tests/browser/text-input.spec.mjs"], '--output=' + resultRoot,
+  cli, 'test', ...["tests/browser/forms.spec.mjs","tests/browser/number-field.spec.mjs","tests/browser/otp-field.spec.mjs","tests/browser/password-field.spec.mjs","tests/browser/search-input.spec.mjs","tests/browser/text-input.spec.mjs","tests/browser/password-worker.spec.mjs","tests/browser/mention.spec.mjs"], '--output=' + resultRoot,
 ], {
   env: { ...process.env, PALMUI_BROWSER_COVERAGE: '1' },
   stdio: 'inherit',

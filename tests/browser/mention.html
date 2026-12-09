@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" data-palm-theme="midnight">
+<head><meta charset="utf-8"><title>Mention adapter</title></head>
+<body><main id="host"></main>
+<script type="module">
+import MentionJS from '@shelamkoff/mentionjs';
+import { mountMentionInput } from '../../dist/mention.js';
+import '@palmui/tokens/palm.css';
+import '@palmui/styles/index.css';
+import '@shelamkoff/mentionjs/dist/mention.min.css';
+import '../../styles/mention-input.css';
+
+const mode = new URL(location.href).searchParams.get('mode');
+const editor = document.createElement(mode === 'contenteditable' ? 'div' : 'textarea');
+editor.className = 'palm-ui-input';
+editor.setAttribute('aria-label', 'Mention input');
+if (mode === 'contenteditable') {
+  editor.contentEditable = 'true';
+  editor.classList.add('palm-ui-mention-editor');
+  editor.setAttribute('role', 'textbox');
+  editor.setAttribute('aria-multiline', 'true');
+}
+document.querySelector('#host').append(editor);
+const selections = [];
+let inputs = 0, binding;
+editor.addEventListener('input', () => inputs++);
+const mount = () => {
+  binding = mountMentionInput(editor, (el, options) => new MentionJS(el, options), {
+    trigger: '@', debounceDelay: 0,
+    dropdownClass: 'fixture-mention palm-ui-mention-dropdown',
+    searchFunction: async query => [{ id: 1, name: 'Alex Morgan' }].filter(user => user.name.toLowerCase().includes(query.toLowerCase())),
+    onMentionSelect: user => selections.push(user.name),
+  });
+};
+const destroy = () => binding?.destroy();
+window.api = { mount, destroy, selections, inputs: () => inputs };
+mount();
+document.body.dataset.ready = 'true';
+</script></body></html>
