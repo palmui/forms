@@ -9,6 +9,6 @@ self.onmessage = ({ data }) => {
     throw new Error('Test worker failure');
   } else {
     pending.add(data.id);
-    self.postMessage({ kind: 'received', id: data.id, value: data.value, userInputs: data.userInputs });
+    self.postMessage({ kind: 'received', requestId: data.id, value: data.value, userInputs: data.userInputs });
   }
 };

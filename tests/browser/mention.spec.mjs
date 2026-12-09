@@ -7,7 +7,8 @@ for (const mode of ['textarea', 'contenteditable']) {
     const editor = page.getByRole('textbox', { name: 'Mention input' });
     const dropdown = page.locator('.palm-ui-mention-dropdown.fixture-mention');
     try {
-      await editor.fill('@Al');
+      await editor.click();
+      await editor.pressSequentially('@Al');
       const option = dropdown.locator('.mention-item').filter({ hasText: 'Alex Morgan' });
       await expect(option).toBeVisible();
       const before = await page.evaluate(() => window.api.inputs());
@@ -23,7 +24,8 @@ for (const mode of ['textarea', 'contenteditable']) {
       expect(await editor.evaluate(el => el instanceof HTMLTextAreaElement ? el.value : el.textContent)).toBe(value);
       await editor.fill('');
       await page.evaluate(() => window.api.mount());
-      await editor.fill('@Al');
+      await editor.click();
+      await editor.pressSequentially('@Al');
       await expect(option).toBeVisible();
       await option.click();
       await expect.poll(() => page.evaluate(() => window.api.selections)).toEqual(['Alex Morgan', 'Alex Morgan']);
