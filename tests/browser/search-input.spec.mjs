@@ -12,17 +12,40 @@ test('search panel tracks query, loading, Escape and external updates',async({pa
 test('outside closes, readonly prevents opening, and teardown leaves the host',async({page})=>{
  const input=page.getByRole('searchbox',{name:'Search',exact:true}),panel=page.getByRole('region',{name:'Results',exact:true});
  await input.click();await expect(panel).toBeVisible();await page.getByRole('button',{name:'Outside'}).click();await expect(panel).toHaveCount(0);
- await page.evaluate(()=>window.api.field.update({readonly:true}));await input.click();await expect(panel).toHaveCount(0);
- await page.evaluate(()=>{window.api.field.destroy();window.api.field.destroy()});await expect(input).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
+ await page.evaluate(()=>window.api.field.update({readonly:true}));await expect(input).toHaveAttribute('readonly','');
+ await input.click();await expect(panel).toHaveCount(0);
+ expect(await page.evaluate(()=>window.api.field.open)).toBe(false);
+ await page.evaluate(()=>window.api.field.update({readonly:false}));
+ await input.click();await expect(panel).toBeVisible();
+ const original=await panel.elementHandle();
+ try{
+  await page.evaluate(()=>{window.api.field.destroy();window.api.field.destroy()});
+  await expect(input).toHaveCount(0);await expect(panel).toHaveCount(0);
+  expect(await original.evaluate(el=>el.isConnected)).toBe(false);
+  await expect(page.locator('#keep')).toHaveText('Keep');
+ }finally{await original.dispose();}
 });
 
 test('retained panel updates preserve focused controls and close with focus without reopening',async({page})=>{
  const input=page.getByRole('searchbox',{name:'Stable search'}),panel=page.getByRole('region',{name:'Stable results'}),button=panel.getByRole('button',{name:'Filter'});
- await input.focus();await expect(panel).toBeVisible();await button.focus();await button.evaluate(el=>el.dataset.identity='retained');
- await page.evaluate(()=>window.api.stable.update({value:'after',loading:true}));await expect(panel).toContainText('after');
- await expect(button).toBeFocused();await expect(button).toHaveAttribute('data-identity','retained');
- await page.evaluate(()=>window.api.stable.close(true));await expect(input).toBeFocused();await expect(panel).toHaveCount(0);
- expect(await page.evaluate(()=>window.api.stableEvents)).toEqual(['mount','update','destroy']);
+ await input.focus();await expect(panel).toBeVisible();await button.focus();await expect(button).toBeFocused();
+ const original=await button.elementHandle(),originalPanel=await panel.elementHandle();
+ try{
+  await page.evaluate(()=>window.api.stable.update({value:'after',loading:true}));await expect(panel).toContainText('after');
+  await expect(button).toBeFocused();
+  expect(await button.evaluate((el,node)=>el===node,original)).toBe(true);
+  expect(await panel.evaluate((el,node)=>el===node,originalPanel)).toBe(true);
+  await expect(panel).toHaveAttribute('aria-busy','true');
+  await page.evaluate(()=>window.api.stable.close(true));await expect(input).toBeFocused();await expect(panel).toHaveCount(0);
+  await expect(input).not.toHaveAttribute('aria-controls');
+  expect(await originalPanel.evaluate(el=>el.isConnected)).toBe(false);
+  expect(await page.evaluate(()=>window.api.stableEvents)).toEqual(['mount','update','destroy']);
+  await input.click();await expect(panel).toBeVisible();await expect(panel).toContainText('after');
+  expect(await button.evaluate((el,node)=>el!==node,original)).toBe(true);
+  await page.evaluate(()=>{window.api.stable.destroy();window.api.stable.destroy()});
+  await expect(panel).toHaveCount(0);await expect(input).toHaveCount(0);
+  expect(await page.evaluate(()=>window.api.stableEvents)).toEqual(['mount','update','destroy','mount','destroy']);
+ }finally{await original.dispose();await originalPanel.dispose();}
 });
 
 for (const mode of ['open','closed']) {
@@ -59,11 +82,18 @@ test('native search popup follows its anchor during closed shadow scrolling',asy
   const frames=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   try{
    binding.show();await frames();const popup=host.querySelector('.palm-ui-search-input__dropdown');
-   const before=Number.parseFloat(popup.style.top);
+   const read=()=>({top:Number.parseFloat(popup.style.top),anchor:binding.input.getBoundingClientRect().bottom,scroll:scroll.scrollTop,connected:popup.isConnected,controls:binding.input.getAttribute('aria-controls')===popup.id});
+   const before=read();
    scroll.scrollTop=30;await frames();
-   const after=Number.parseFloat(popup.style.top);
-   return {open:binding.open,moved:Number.isFinite(before)&&Number.isFinite(after)&&Math.abs(before-after)>10};
+   const after=read();
+   return {open:binding.open,before,after};
   }finally{binding.destroy();outer.remove();}
  });
- expect(result).toEqual({open:true,moved:true});
+ expect(result.open).toBe(true);
+ expect(result.before).toMatchObject({scroll:0,connected:true,controls:true});
+ expect(result.after).toMatchObject({scroll:30,connected:true,controls:true});
+ expect(result.after.anchor-result.before.anchor).toBeCloseTo(-30,4);
+ expect(result.after.top-result.before.top).toBeCloseTo(-30,4);
+ expect(result.before.top-result.before.anchor).toBeCloseTo(8,4);
+ expect(result.after.top-result.after.anchor).toBeCloseTo(8,4);
 });
