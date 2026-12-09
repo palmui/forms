@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/fixture.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('native OTP handles Unicode input, paste, form validation, reset and teardown',async({page})=>{
  const first=page.getByRole('textbox',{name:'Code 1'}),second=page.getByRole('textbox',{name:'Code 2'});

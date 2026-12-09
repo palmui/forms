@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/number-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('decimal steps, keyboard, bounds, wheel and external form reset',async({page})=>{
  const input=page.getByRole('spinbutton',{name:'Amount'});await input.focus();await input.press('ArrowUp');await expect(input).toHaveValue('0.3');

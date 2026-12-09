@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/search-input.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('search panel tracks query, loading, Escape and external updates',async({page})=>{
  const input=page.getByRole('searchbox',{name:'Search',exact:true}),panel=page.getByRole('region',{name:'Results',exact:true});

@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/otp-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('OTP status, masked presentation, roving focus and form values',async({page})=>{
  const group=page.getByRole('group',{name:'Code'}),inputs=group.locator('input.palm-ui-otp-input__native');

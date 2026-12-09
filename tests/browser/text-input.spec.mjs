@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/text-input.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('masked input submits raw values, validates incomplete data and resets',async({page})=>{
  const input=page.getByRole('textbox',{name:'Code',exact:true});await expect(input).toHaveValue('1234');

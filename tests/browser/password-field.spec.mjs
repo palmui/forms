@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/password-field.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('password composition retains value, focus and selection with visibility, counter and presentation changes',async({page})=>{
  const input=page.getByLabel('Password',{exact:true}),root=page.locator('.palm-ui-password-input');
