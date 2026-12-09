@@ -32,6 +32,7 @@ test('worker-backed field sends only the latest waiting job and ignores supersed
   const ready = await page.evaluate(() => window.api.states.filter(s => s.status === 'ready'));
   expect(ready).toEqual([{ status: 'ready', score: 4 }]);
   expect(await page.evaluate(() => window.api.workerCount())).toBe(1);
+  expect(await page.evaluate(() => window.api.terminations)).toEqual([]);
 });
 
 test('worker execution failure becomes an error state and a later request creates a fresh worker', async ({ page }) => {
@@ -41,13 +42,29 @@ test('worker execution failure becomes an error state and a later request create
   await expect.poll(() => page.evaluate(() => window.api.requests.length)).toBe(1);
   await page.evaluate(() => window.api.fail());
   await expect.poll(state).toEqual({ status: 'error', score: null });
+  expect(await page.evaluate(() => window.api.terminations)).toEqual([0]);
   await input.fill('second fixture');
   await expect.poll(() => page.evaluate(() => window.api.requests.length)).toBe(2);
   expect(await page.evaluate(() => window.api.workerCount())).toBe(2);
   await page.evaluate(() => window.api.reply(1, 2));
   await expect.poll(state).toEqual({ status: 'ready', score: 2 });
   await expect(page.getByRole('meter')).toHaveAttribute('aria-valuenow', '2');
-  await page.evaluate(() => window.api.dispose());
+  await page.evaluate(() => { window.api.dispose(); window.api.dispose(); });
+  expect(await page.evaluate(() => window.api.terminations)).toEqual([0, 1]);
   await expect(input).toHaveCount(0);
+  await expect(page.locator('#keep')).toHaveText('Caller content');
+});
+
+test('disposing the field with a running worker cancels pending publication and terminates the real worker once', async ({page}) => {
+  const input = page.getByLabel('Worker password', {exact:true});
+  await input.fill('active fixture');
+  await expect.poll(() => page.evaluate(() => window.api.requests.length)).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.api.field.strength)).toEqual({status:'pending',score:null});
+  const before = await page.evaluate(() => window.api.states.slice());
+  expect(await page.evaluate(() => window.api.terminations)).toEqual([]);
+  await page.evaluate(() => { window.api.dispose(); window.api.dispose(); });
+  await expect(input).toHaveCount(0);
+  expect(await page.evaluate(() => window.api.terminations)).toEqual([0]);
+  expect(await page.evaluate(() => window.api.states)).toEqual(before);
   await expect(page.locator('#keep')).toHaveText('Caller content');
 });
