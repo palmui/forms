@@ -2,20 +2,43 @@ import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/fixture.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('native OTP handles Unicode input, paste, form validation, reset and teardown',async({page})=>{
  const first=page.getByRole('textbox',{name:'Code 1'}),second=page.getByRole('textbox',{name:'Code 2'});
+ const state=()=>page.evaluate(()=>window.otp.getSnapshot());
+ // Check this field, not the whole form (which also contains an empty required phone).
+ expect(await first.evaluate(el=>el.checkValidity())).toBe(false);
  await first.fill('１２٣۴');await expect(page.locator('#code')).toHaveValue('1234');
+ expect(await state()).toEqual({value:'1234',slots:['1','2','3','4'],complete:true,valid:true});
+ expect(await first.evaluate(el=>el.checkValidity())).toBe(true);
  expect(await page.evaluate(()=>window.completed)).toEqual(['1234']);
  expect(await page.evaluate(()=>new FormData(document.querySelector('#form')).get('code'))).toBe('1234');
  await second.focus();await page.keyboard.press('Backspace');await expect(page.locator('#code')).toHaveValue('134');
- expect(await page.evaluate(()=>document.querySelector('#form').checkValidity())).toBe(false);
+ expect(await state()).toEqual({value:'134',slots:['1','','3','4'],complete:false,valid:false});
+ expect(await first.evaluate(el=>el.validity.customError)).toBe(true);
+ const canceled=await second.evaluate(el=>{
+  const clipboardData=new DataTransfer();clipboardData.setData('text/plain','５');
+  return !el.dispatchEvent(new ClipboardEvent('paste',{clipboardData,bubbles:true,cancelable:true}));
+ });
+ expect(canceled).toBe(true);
+ await expect(page.locator('#code')).toHaveValue('1534');
+ expect(await state()).toEqual({value:'1534',slots:['1','5','3','4'],complete:true,valid:true});
+ expect(await first.evaluate(el=>el.checkValidity())).toBe(true);
+ expect(await page.evaluate(()=>window.completed)).toEqual(['1234','1534']);
  await page.getByRole('button',{name:'Reset'}).click();await expect(first).toHaveValue('');
  await expect(page.locator('#code')).toHaveValue('');
+ expect(await state()).toEqual({value:'',slots:['','','',''],complete:false,valid:false});
  await page.evaluate(()=>{window.otp.destroy();window.otp.destroy();});
  await expect(first).toHaveAttribute('maxlength','1');
+ expect(await first.evaluate(el=>el.validity.customError)).toBe(false);
+ await first.fill('7');await expect(page.locator('#code')).toHaveValue('');
+ expect(await state()).toEqual({value:'',slots:['','','',''],complete:false,valid:false});
 });
 test('email suggestions preserve case and canonical form values, with native reset',async({page})=>{
  const plain=page.getByLabel('Plain email');await plain.fill('Case@ex');
  await expect(page.locator('datalist option')).toHaveCount(2);
+ expect(await page.locator('datalist option').evaluateAll(nodes=>nodes.map(node=>node.value))).toEqual(['Case@example.com','Case@example.net']);
+ const listId=await plain.getAttribute('list');expect(listId).toBeTruthy();
+ expect(await plain.evaluate(el=>el.list?.id)).toBe(listId);
  await plain.fill('Case@example.net');
+ await expect(page.locator('datalist option')).toHaveCount(0);
  await page.getByLabel('Account').fill('User');
  await page.getByLabel('Domain').selectOption('example.net');
  await expect(page.locator('#address')).toHaveValue('User@example.net');
@@ -179,18 +202,19 @@ test('email and OTP subscribers may dispose bindings during edit without overwri
    const input=document.createElement('input'),domain=document.createElement('select'),hidden=document.createElement('input');
    input.type='text';hidden.type='hidden';domain.add(new Option('Original','original.org'));input.setCustomValidity('original email validity');
    document.getElementById('form').append(input,domain,hidden);
-   const email=window.mountEmailInput({input,domain,hidden,domains:['example.com']});
-   email.subscribe(()=>email.destroy());
+   const originalOption=domain.firstElementChild,observed=[];
+   const email=window.mountEmailInput({input,domain,hidden,domains:['example.com'],defaultDomain:'example.com'});
+   email.subscribe(()=>{observed.push({kind:'email',value:email.getSnapshot().value});email.destroy();});
    input.value='Case';input.dispatchEvent(new Event('input',{bubbles:true}));
    window.otp.destroy();
    const slots=[...document.querySelectorAll('#otp input:not([type=hidden])')],code=document.getElementById('code');
    slots[0].setCustomValidity('original otp validity');
    const otp=window.mountOtpInput({inputs:slots,hidden:code,value:'',required:true});
-   otp.subscribe(()=>otp.destroy());
+   otp.subscribe(()=>{observed.push({kind:'otp',value:otp.getSnapshot().value});otp.destroy();});
    slots[0].value='1';slots[0].dispatchEvent(new Event('input',{bubbles:true}));
-   return {domain:domain.value,emailValidity:input.validationMessage,otpValidity:slots[0].validationMessage};
+   return {observed,sameOption:domain.firstElementChild===originalOption,domain:domain.value,emailValidity:input.validationMessage,otpValidity:slots[0].validationMessage};
  });
- expect(result).toEqual({domain:'original.org',emailValidity:'original email validity',otpValidity:'original otp validity'});
+ expect(result).toEqual({observed:[{kind:'email',value:'Case@example.com'},{kind:'otp',value:'1'}],sameOption:true,domain:'original.org',emailValidity:'original email validity',otpValidity:'original otp validity'});
 });
 
 test('currency replaces the full formatted value on first focus and fill',async({page})=>{
