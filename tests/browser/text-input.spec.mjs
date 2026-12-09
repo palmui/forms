@@ -9,12 +9,23 @@ test('masked input submits raw values, validates incomplete data and resets',asy
  await page.getByRole('button',{name:'Reset'}).click();await expect.poll(()=>page.evaluate(()=>window.api.input.value)).toBe('1234');await expect(input).toHaveValue('1234');
 });
 test('input group retains editor and segments through external presentation changes',async({page})=>{
- const input=page.getByRole('textbox',{name:'Website',exact:true});await input.focus();await input.fill('example.org');await input.evaluate(el=>el.dataset.identity='stable');
- await page.evaluate(()=>window.api.group.update({showDividers:false,error:'Invalid',appearance:'subtle'}));
- await expect(input).toHaveValue('example.org');await expect(input).toBeFocused();await expect(input).toHaveAttribute('data-identity','stable');await expect(input).toHaveAttribute('aria-invalid','true');
- await expect(page.locator('.palm-ui-input-group--composed')).toHaveAttribute('data-hide-dividers','true');
- await page.getByRole('button',{name:'Clear'}).click();await expect(input).toHaveValue('');await expect(input).toBeFocused();
- await page.evaluate(()=>{window.api.group.destroy();window.api.input.destroy();});await expect(page.locator('.palm-ui-field')).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
+ const input=page.getByRole('textbox',{name:'Website',exact:true}),clear=page.getByRole('button',{name:'Clear'});
+ await input.focus();await input.fill('example.org');await expect(input).toBeFocused();await expect(clear).toBeVisible();
+ const original=await input.elementHandle(),originalClear=await clear.elementHandle();
+ try{
+  await page.evaluate(()=>window.api.group.update({showDividers:false,error:'Invalid',appearance:'subtle'}));
+  await expect(input).toHaveValue('example.org');await expect(input).toBeFocused();await expect(input).toHaveAttribute('aria-invalid','true');
+  expect(await input.evaluate((node,initial)=>node===initial,original)).toBe(true);
+  expect(await clear.evaluate((node,initial)=>node===initial,originalClear)).toBe(true);
+  expect(await page.evaluate(()=>({start:window.api.group.start.firstChild===window.api.start,end:window.api.group.end.firstChild===window.api.end}))).toEqual({start:true,end:true});
+  await expect(page.locator('.palm-ui-input-group--composed')).toHaveAttribute('data-hide-dividers','true');
+  await clear.click();await expect(input).toHaveValue('');await expect(input).toBeFocused();
+  expect(await page.evaluate(()=>window.api.group.value)).toBe('');
+  await page.evaluate(()=>{window.api.group.destroy();window.api.group.destroy();window.api.input.destroy();window.api.input.destroy();});
+  await expect(page.locator('.palm-ui-field')).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
+  expect(await original.evaluate(node=>node.isConnected)).toBe(false);
+  expect(await originalClear.evaluate(node=>node.isConnected)).toBe(false);
+ }finally{await original.dispose();await originalClear.dispose();}
 });
 
 test('native text reset cannot overwrite a newer masked value or plain edit',async({page})=>{
