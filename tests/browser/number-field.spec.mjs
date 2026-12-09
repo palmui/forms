@@ -12,11 +12,25 @@ test('decimal steps, keyboard, bounds, wheel and external form reset',async({pag
  await page.getByRole('button',{name:'Reset'}).click();await expect.poll(()=>page.evaluate(()=>window.api.field.value)).toBe(0.1);await expect(input).toHaveValue('0.1');
 });
 test('layout changes preserve input identity; holding repeats and releasing stops',async({page})=>{
- const input=page.getByRole('spinbutton',{name:'Amount'});await input.focus();await input.evaluate(el=>el.dataset.identity='stable');
- await page.evaluate(()=>window.api.field.update({steppers:'split'}));await expect(input).toBeFocused();await expect(input).toHaveAttribute('data-identity','stable');
- const plus=page.getByRole('button',{name:'Увеличить значение'});await page.clock.install();await plus.hover();await page.mouse.down();await page.clock.runFor(450);await page.mouse.up();
- const value=await page.evaluate(()=>window.api.field.value);expect(value).toBeGreaterThan(0.3);
- await page.clock.runFor(1000);expect(await page.evaluate(()=>window.api.field.value)).toBe(value);
+ const input=page.getByRole('spinbutton',{name:'Amount'});await input.focus();await expect(input).toBeFocused();
+ const original=await input.elementHandle();
+ try{
+  await page.evaluate(()=>window.api.field.update({steppers:'split'}));await expect(input).toBeFocused();
+  expect(await input.evaluate((node,initial)=>node===initial,original)).toBe(true);
+ }finally{await original.dispose();}
+ const plus=page.getByRole('button',{name:'Увеличить значение'});await page.clock.install();await plus.hover();
+ const read=()=>page.evaluate(()=>({value:window.api.field.value,events:window.api.events.slice()}));
+ expect(await read()).toEqual({value:0.1,events:[]});
+ await page.mouse.down();
+ expect(await read()).toEqual({value:0.3,events:[0.3]});
+ await page.clock.runFor(399);
+ expect(await read()).toEqual({value:0.3,events:[0.3]});
+ await page.clock.runFor(51);
+ expect(await read()).toEqual({value:0.5,events:[0.3,0.5]});
+ await page.mouse.up();
+ expect(await read()).toEqual({value:0.5,events:[0.3,0.5]});
+ await page.clock.runFor(1000);
+ expect(await read()).toEqual({value:0.5,events:[0.3,0.5]});
  await page.evaluate(()=>window.api.field.update({readonly:true}));await expect(plus).toBeDisabled();await expect(input).toHaveAttribute('readonly','');
  const before=await page.evaluate(()=>window.api.events.length);await page.evaluate(()=>window.api.field.update({value:3}));await expect(input).toHaveValue('3');expect(await page.evaluate(()=>window.api.events.length)).toBe(before);
  await page.evaluate(()=>{window.api.field.destroy();window.api.field.destroy();});await expect(input).toHaveCount(0);await expect(page.locator('#keep')).toHaveText('Keep');
@@ -29,18 +43,34 @@ test('throwing repeat callbacks release captured pointer and window listeners',a
    const button=document.createElement('button');button.textContent='Repeat test';document.body.append(button);
    let calls=0;
    window.repeatTest={button,binding:bindPressRepeat(button,{disabled:()=>false,repeat:()=>true,step(){calls++;if(calls===2)throw Error('repeat failure');}}),calls:()=>calls};
-   const original=window.removeEventListener,removed=[];
-   window.removeEventListener=function(type,...args){if(['pointerup','pointercancel','pointermove','blur'].includes(type))removed.push(type);return original.call(this,type,...args);};
-   window.repeatRemoved=removed;
-   window.restoreRepeatListeners=()=>{window.removeEventListener=original;};
+   const added=[],removed=[],types=['pointerup','pointercancel','pointermove','blur','visibilitychange'];
+   const instrument=target=>{
+     const add=target.addEventListener,remove=target.removeEventListener;
+     const capture=options=>typeof options==='boolean'?options:Boolean(options?.capture);
+     target.addEventListener=function(type,listener,options){if(types.includes(type))added.push({target,type,listener,capture:capture(options)});return add.call(this,type,listener,options);};
+     target.removeEventListener=function(type,listener,options){if(types.includes(type))removed.push({target,type,listener,capture:capture(options)});return remove.call(this,type,listener,options);};
+     return ()=>{target.addEventListener=add;target.removeEventListener=remove;};
+   };
+   const restoreWindow=instrument(window),restoreDocument=instrument(document);
+   let pointerId;
+   button.addEventListener('pointerdown',event=>{pointerId=event.pointerId;},{once:true});
+   window.repeatResources=()=>({
+     added:added.map(record=>record.type).sort(),
+     removed:removed.map(record=>record.type).sort(),
+     matched:added.every(record=>removed.some(other=>other.target===record.target&&other.type===record.type&&other.listener===record.listener&&other.capture===record.capture)),
+     captured:pointerId!==undefined&&button.hasPointerCapture(pointerId)
+   });
+   window.restoreRepeatListeners=()=>{restoreWindow();restoreDocument();};
    return calls;
  });
  expect(baseline).toBe(0);
  try{
    const button=page.getByRole('button',{name:'Repeat test'});await button.hover();await page.mouse.down();
+   const types=['blur','pointercancel','pointermove','pointerup','visibilitychange'];
+   expect(await page.evaluate(()=>window.repeatResources())).toEqual({added:types,removed:[],matched:false,captured:true});
    await expect(page.clock.runFor(450)).rejects.toThrow('repeat failure');
    expect(await page.evaluate(()=>window.repeatTest.calls())).toBe(2);
-   expect(await page.evaluate(()=>[...window.repeatRemoved].sort())).toEqual(['blur','pointercancel','pointermove','pointerup']);
+   expect(await page.evaluate(()=>window.repeatResources())).toEqual({added:types,removed:types,matched:true,captured:false});
    await page.clock.runFor(1000);
    expect(await page.evaluate(()=>window.repeatTest.calls())).toBe(2);
    await page.mouse.up();
