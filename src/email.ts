@@ -3,7 +3,11 @@ export function emailDomain(raw: string): string {
   const value = raw.trim().replace(/^@/, '').toLowerCase()
   if (!value || /[\s/:?#@\\%]/.test(value)) return ''
   try {
-    const hostname = new URL(`http://${value}`).hostname
+    // A nonnumeric suffix keeps URL's IDNA conversion without IPv4 shorthand normalization.
+    const suffix = '.invalid'
+    const normalized = new URL(`http://${value}${suffix}`).hostname
+    if (!normalized.endsWith(suffix)) return ''
+    const hostname = normalized.slice(0, -suffix.length)
     return hostname.length <= 253 && hostname.split('.').every(label => /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/i.test(label)) ? hostname : ''
   } catch { return '' }
 }

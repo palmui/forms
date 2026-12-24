@@ -53,3 +53,13 @@ test('suggestions require a valid local part, use prefix matching and preserve p
   assert.deepEqual(emailSuggestions('Case+tag@EXAMPLE.COM', presets), []);
   for (const input of ['Case+tag', '@ex', 'bad local@ex', 'a@@ex', 'a\n@ex', 'a@missing']) assert.deepEqual(emailSuggestions(input, presets), [], input);
 });
+
+test('numeric domain labels remain literal in normalized email suggestions', () => {
+  for (const domain of ['010', '127.1', '123.example', 'mail.123', '0x10']) {
+    assert.equal(validEmail('User@' + domain), true, domain);
+    assert.equal(emailDomain(domain), domain, domain);
+    assert.deepEqual(emailSuggestions('User@', [domain]), [{domain, address:'User@' + domain}]);
+  }
+  assert.deepEqual(emailDomains(['010', '010', 'EXAMPLE.COM', 'bücher.de']),
+    ['010', 'example.com', 'xn--bcher-kva.de']);
+});
