@@ -90,8 +90,8 @@ export function mountCurrencyInput(options:CurrencyBindingOptions):CurrencyBindi
     claim(scope,[input,hidden,...buttons]);scope.add(store.destroy);preserveValidity(scope,input);
     preserveAttributes(scope,input,['role','inputmode','aria-valuemin','aria-valuemax','aria-valuenow']);preserveAttributes(scope,hidden,['disabled']);
     input.setAttribute('role','spinbutton');input.inputMode='decimal';
-    if(lower!==undefined)input.setAttribute('aria-valuemin',String(lower));else input.removeAttribute('aria-valuemin');
-    if(upper!==undefined)input.setAttribute('aria-valuemax',String(upper));else input.removeAttribute('aria-valuemax');
+    if(!invalidBounds&&lower!==undefined)input.setAttribute('aria-valuemin',String(lower));else input.removeAttribute('aria-valuemin');
+    if(!invalidBounds&&upper!==undefined)input.setAttribute('aria-valuemax',String(upper));else input.removeAttribute('aria-valuemax');
     for(const button of buttons)preserveAttributes(scope,button,['disabled']);
     editing=bindTextEditing(scope,input,edit,sync,resetGuard.invalidate);
     on(scope,input,'beforeinput',()=>{before={start:input.selectionStart??0,end:input.selectionEnd??0};});

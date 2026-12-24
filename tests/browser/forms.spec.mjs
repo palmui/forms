@@ -396,3 +396,32 @@ test('low-level number binding synchronizes effective bounds without changing va
  expect(result).toHaveLength(6);
  for(const entry of result)expect(entry).toEqual({initial:['spinbutton','2','8','5'],capped:['spinbutton','2','8','8'],oneSided:['spinbutton','-1',null,'3'],upperOnly:['spinbutton',null,'4','3'],stable:true,restored:true,afterDestroy:true});
 });
+
+test('currency range metadata never publishes inverted quantized bounds',async({page})=>{
+ const result=await page.evaluate(async()=>{
+  const {mountCurrencyInput}=await import('/dist/index.js');
+  const results=[];
+  for(const [min,max] of [[0.001,0.009],[0.001,0.019],[0,1]]){
+   const form=document.createElement('form'),input=document.createElement('input'),hidden=document.createElement('input');
+   const increment=document.createElement('button'),decrement=document.createElement('button');
+   increment.type=decrement.type='button';hidden.type='hidden';hidden.name='amount';
+   input.required=true;input.setAttribute('aria-valuemin','-10');input.setAttribute('aria-valuemax','10');
+   form.append(input,hidden,increment,decrement);document.body.append(form);
+   const submitted=[];form.addEventListener('submit',event=>{event.preventDefault();submitted.push(new FormData(form).get('amount'));});
+   const binding=mountCurrencyInput({input,hidden,increment,decrement,value:0.01,min,max,precision:2,locale:'en-US',currency:'USD',step:0.01});
+   const bounds=()=>[input.getAttribute('aria-valuemin'),input.getAttribute('aria-valuemax')];
+   try{
+    const initial={bounds:bounds(),valid:input.checkValidity(),incrementDisabled:increment.disabled,decrementDisabled:decrement.disabled};
+    const stepped=binding.step(1);form.requestSubmit();
+    const value=binding.getSnapshot().value;binding.destroy();
+    results.push({initial,stepped,value,submitted,restored:bounds()});
+   }finally{binding.destroy();form.remove();}
+  }
+  return results;
+ });
+ expect(result).toEqual([
+  {initial:{bounds:[null,null],valid:false,incrementDisabled:true,decrementDisabled:true},stepped:false,value:0.01,submitted:[],restored:['-10','10']},
+  {initial:{bounds:['0.01','0.01'],valid:true,incrementDisabled:true,decrementDisabled:true},stepped:false,value:0.01,submitted:['0.01'],restored:['-10','10']},
+  {initial:{bounds:['0','1'],valid:true,incrementDisabled:false,decrementDisabled:false},stepped:true,value:0.02,submitted:['0.02'],restored:['-10','10']},
+ ]);
+});
