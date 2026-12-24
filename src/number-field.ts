@@ -92,7 +92,7 @@ export function mountNumberField(host:HTMLElement,initial:NativeNumberFieldOptio
     control.dataset.steppers=variant;control.dataset.stepperAppearance=options.stepperAppearance??'auto';
     if(key===lastLayout)return;
     lastLayout=key;dec.stop();inc.stop();
-    const focused=document.activeElement,restore=control.contains(focused);
+    const focused=(control.getRootNode() as Document|ShadowRoot).activeElement,restore=control.contains(focused);
     decrement.className='palm-ui-stepper-button'+(variant==='split'?' palm-ui-stepper-button--split palm-ui-stepper-button--start':'');
     increment.className='palm-ui-stepper-button'+(variant==='split'?' palm-ui-stepper-button--split palm-ui-stepper-button--end':'');
     decrement.replaceChildren(glyph(document,vertical?'down':'minus',vertical?14:16));
@@ -101,7 +101,7 @@ export function mountNumberField(host:HTMLElement,initial:NativeNumberFieldOptio
     if(variant==='none'){decrement.remove();increment.remove();steppers.remove();}
     else if(variant==='split'){control.insertBefore(decrement,input);control.append(increment);steppers.remove();}
     else{if(steppers.parentNode!==control)control.append(steppers);steppers.append(...(vertical?[increment,decrement]:[decrement,increment]));}
-    if(restore&&focused&&control.contains(focused)&&document.activeElement===document.body)(focused as HTMLElement).focus({preventScroll:true});
+    return restore&&focused&&control.contains(focused)?focused as HTMLElement:undefined;
   }
   function validation(s:NumberState){
     if(input.matches(':disabled')||input.readOnly)return '';
@@ -118,6 +118,13 @@ export function mountNumberField(host:HTMLElement,initial:NativeNumberFieldOptio
     increment.disabled=off||nextValue(1)===parseNumber(s.draft);
     if(decrement.disabled||options.holdToRepeat===false)dec.stop();
     if(increment.disabled||options.holdToRepeat===false)inc.stop();
+  }
+  function arrangeAndSync(){
+    const focused=arrange();
+    sync();
+    // A moved stepper may lose focus inside a shadow root. Restore only
+    // retained, enabled controls, and never override an intentional focus move.
+    if(focused?.isConnected&&!focused.matches(':disabled')&&document.activeElement===document.body)focused.focus({preventScroll:true});
   }
   function present(){
     const id=options.id??generated;
@@ -136,7 +143,7 @@ export function mountNumberField(host:HTMLElement,initial:NativeNumberFieldOptio
       set(message,'aria-live',options.error?'polite':undefined);set(input,'aria-describedby',message.id);if(footer.parentNode!==root)root.append(footer);
     }else{footer.remove();set(input,'aria-describedby',undefined);}
     decrement.setAttribute('aria-label',options.decrementLabel??'Уменьшить значение');increment.setAttribute('aria-label',options.incrementLabel??'Увеличить значение');
-    arrange();sync();
+    arrangeAndSync();
   }
   function restore(){input.value=state().draft;sync();}
   function commit(){if(!blocked())controller.commit();sync();}
@@ -164,7 +171,7 @@ export function mountNumberField(host:HTMLElement,initial:NativeNumberFieldOptio
       if(move(event.deltaY<0?1:-1,loop))event.preventDefault();
     }
     control.addEventListener('wheel',wheel,{passive:false});scope.add(()=>control.removeEventListener('wheel',wheel));
-    const changed=()=>{arrange();sync();};media?.addEventListener('change',changed);scope.add(()=>media?.removeEventListener('change',changed));
+    const changed=()=>{arrangeAndSync();};media?.addEventListener('change',changed);scope.add(()=>media?.removeEventListener('change',changed));
     present();
   }catch(cause){scope.dispose();throw cause;}
   return {element:root,input,get value(){return state().value;},stepUp:()=>move(1),stepDown:()=>move(-1),focus(){if(!scope.disposed)input.focus({preventScroll:true});},update(patch){
