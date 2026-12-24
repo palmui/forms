@@ -27,7 +27,7 @@ editor.addEventListener('input', () => inputs++);
 const mount = () => {
   binding = mountMentionInput(editor, (el, options) => new MentionJS(el, options), {
     trigger: '@', debounceDelay: 0,
-    dropdownClass: 'fixture-mention palm-ui-mention-dropdown',
+    dropdownClass: 'fixture-mention',
     searchFunction: async query => [{ id: 1, name: 'Alex Morgan' }].filter(user => user.name.toLowerCase().includes(query.toLowerCase())),
     onMentionSelect: user => selections.push(user.name),
   });

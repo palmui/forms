@@ -5,12 +5,14 @@ for (const mode of ['textarea', 'contenteditable']) {
     await page.goto('/tests/browser/mention.html?mode=' + mode);
     await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
     const editor = page.getByRole('textbox', { name: 'Mention input' });
-    const dropdown = page.locator('.palm-ui-mention-dropdown.fixture-mention');
+    const dropdown = page.locator('.fixture-mention');
     try {
       await editor.click();
       await editor.pressSequentially('@Al');
       const option = dropdown.locator('.mention-item').filter({ hasText: 'Alex Morgan' });
       await expect(option).toBeVisible();
+      // Only the caller class is supplied to the fixture; the adapter owns the Palm token.
+      await expect(dropdown).toHaveClass(/(?:^|\s)palm-ui-mention-dropdown(?:\s|$)/);
       const before = await page.evaluate(() => window.api.inputs());
       await option.click();
       await expect.poll(() => page.evaluate(() => window.api.selections)).toEqual(['Alex Morgan']);
