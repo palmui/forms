@@ -99,3 +99,18 @@ for(const mode of ['document','open','closed']){
   }finally{await page.evaluate(()=>{window.focusFixture.field.destroy();window.focusFixture.outer.remove();delete window.focusFixture;});}
  });
 }
+
+test('strength meter exposes configured descriptive values and removes its role when idle',async({page})=>{
+ const input=page.getByLabel('Password',{exact:true}),meter=page.getByRole('meter');
+ await page.evaluate(()=>window.api.field.update({strengthLabels:{3:'Good strength',2:'Fair strength'},strengthEstimator:value=>value==='fixture-good'?3:2}));
+ await expect(meter).toHaveCount(0);
+ await input.fill('fixture-good');
+ await expect(meter).toHaveAttribute('aria-valuenow','3');
+ await expect(meter).toHaveAttribute('aria-valuetext','Good strength');
+ await input.fill('fixture-fair');
+ await expect(meter).toHaveAttribute('aria-valuenow','2');
+ await expect(meter).toHaveAttribute('aria-valuetext','Fair strength');
+ await input.fill('');
+ await expect(meter).toHaveCount(0);
+ await expect(page.locator('.palm-ui-password-strength__bars')).not.toHaveAttribute('aria-valuetext',/./);
+});
