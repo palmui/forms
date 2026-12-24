@@ -158,3 +158,15 @@ test('caret positions follow signed and localized meaningful characters through 
   const localized = '١٬٢٣٤٫٥٠', plain = '١٢٣٤٫٥٠';
   assert.deepEqual(Array.from({ length: localized.length + 1 }, (_, index) => currencyCaret(localized, plain, index, ar)), [0, 1, 1, 2, 3, 4, 5, 6, 7]);
 });
+
+test('caret maps supplementary-plane currency digits to UTF-16 selection offsets', () => {
+  const format = createCurrencyFormat({ currency: 'USD', locale: 'en-US-u-nu-mathbold', precision: 0 });
+  assert.equal(format.digits[1], '𝟏');
+  const grouped = '𝟏,𝟐𝟑𝟒', plain = '𝟏𝟐𝟑𝟒';
+  assert.deepEqual([0, 2, 3, 5, 7, 9].map(offset => currencyCaret(grouped, plain, offset, format)),
+    [0, 2, 2, 4, 6, 8]);
+  assert.deepEqual([0, 2, 4, 6, 8].map(offset => currencyCaret(plain, grouped, offset, format)),
+    [0, 2, 5, 7, 9]);
+  assert.equal(currencyCaret(plain, plain, 4, format), 4);
+  assert.equal(currencyCaret(grouped, plain, grouped.length + 2, format), plain.length);
+});

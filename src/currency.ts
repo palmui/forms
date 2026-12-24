@@ -89,7 +89,10 @@ export function currencyCaret(source: string, target: string, offset: number, fo
   const meaningful = (char: string) => /[0-9+-]/.test(char) || char === format.decimal || format.digits.includes(char)
   const count = [...source.slice(0, offset)].filter(meaningful).length
   if (!count) return 0
-  let seen = 0
-  for (let index = 0; index < target.length; index++) if (meaningful(target[index]!) && ++seen === count) return index + 1
+  let seen = 0, index = 0
+  for (const char of target) {
+    index += char.length
+    if (meaningful(char) && ++seen === count) return index
+  }
   return target.length
 }
