@@ -64,21 +64,27 @@ test('OTP forced-color error ring uses a contrasting system color',async({page})
     await page.evaluate(theme=>document.documentElement.dataset.palmTheme=theme,theme);
     await update(page,{value:'1234',appearance,status:'error'});
     const picture=await slot.screenshot({animations:'disabled'});
-    const painted=await page.evaluate(async png=>{
-      const img=await createImageBitmap(await(await fetch('data:image/png;base64,'+png)).blob());
-      const canvas=document.createElement('canvas');canvas.width=img.width;canvas.height=img.height;
-      const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
-      const pixel=(x,y)=>Array.from(ctx.getImageData(x,y,1,1).data).slice(0,3);
+    // Matched capture without only the SVG: a coincident system-colored outer
+    // border must not satisfy the painted-ring assertion.
+    const noRing=await slot.screenshot({animations:'disabled',style:'.palm-ui-otp-input__ring{visibility:hidden!important}'});
+    const painted=await page.evaluate(async ({png,hidden})=>{
+      async function decode(data){
+        const img=await createImageBitmap(await(await fetch('data:image/png;base64,'+data)).blob());
+        const canvas=document.createElement('canvas');canvas.width=img.width;canvas.height=img.height;
+        const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
+        return {width:img.width,pixel:(x,y)=>Array.from(ctx.getImageData(x,y,1,1).data).slice(0,3)};
+      }
+      const image=await decode(png),baseline=await decode(hidden);
       const probe=document.createElement('span');probe.style.color='CanvasText';document.body.append(probe);
       const system=getComputedStyle(probe).color;probe.remove();
       const stroke=getComputedStyle(document.querySelector('.palm-ui-otp-input__ring rect')).stroke;
       const rgb=color=>color.match(/\d+/g).slice(0,3).map(Number);
-      const x=Math.floor(img.width/2);
-      const surface=pixel(x,8),edge=[0,1,2,3,4,5].map(y=>pixel(x,y));
+      const x=Math.floor(image.width/2);
+      const surface=image.pixel(x,8),edge=[1,2,3,4].map(y=>image.pixel(x,y)),withoutRing=[1,2,3,4].map(y=>baseline.pixel(x,y));
       const luminance=rgb=>rgb.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
       const a=luminance(rgb(stroke)),b=luminance(surface);
-      return {system,stroke,painted:edge.some(p=>p.every((v,i)=>v===rgb(stroke)[i])),contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),edge,surface};
-    },picture.toString('base64'));
+      return {system,stroke,painted:edge.some((p,j)=>p.every((v,i)=>v===rgb(stroke)[i])&&p.some((v,i)=>v!==withoutRing[j][i])),contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),edge,withoutRing,surface};
+    },{png:picture.toString('base64'),hidden:noRing.toString('base64')});
     expect(painted.stroke,`${theme}/${appearance}: ${JSON.stringify(painted)}`).toBe(painted.system);
     expect(painted.painted,`${theme}/${appearance}: ${JSON.stringify(painted)}`).toBe(true);
     expect(painted.contrast,`${theme}/${appearance}`).toBeGreaterThanOrEqual(3);
