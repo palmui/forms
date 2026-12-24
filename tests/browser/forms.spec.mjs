@@ -425,3 +425,31 @@ test('currency range metadata never publishes inverted quantized bounds',async({
   {initial:{bounds:['0','1'],valid:true,incrementDisabled:false,decrementDisabled:false},stepped:true,value:0.02,submitted:['0.02'],restored:['-10','10']},
  ]);
 });
+
+for(const international of [true,false]){
+ test('sequential international phone entry matches single-event fill ('+(international?'international':'national')+' presentation)',async({page})=>{
+  await page.evaluate(async international=>{
+   const {mountPhoneInput}=await import('/dist/index.js');
+   const entries={};
+   for(const name of ['sequential','single']){
+    const form=document.createElement('form'),input=document.createElement('input'),hidden=document.createElement('input');
+    const countrySelect=document.createElement('select');input.type='tel';input.id='phone-'+name;input.required=true;
+    hidden.type='hidden';hidden.name='phone';form.append(input,countrySelect,hidden);document.body.append(form);
+    const binding=mountPhoneInput({input,hidden,countrySelect,country:'US',countries:['US','GB'],international});
+    entries[name]={form,input,hidden,countrySelect,binding};
+   }
+   window.auditPhone=entries;
+  },international);
+  const sequential=page.locator('#phone-sequential'),single=page.locator('#phone-single');
+  await sequential.focus();await sequential.pressSequentially('+');
+  await expect(sequential).toHaveValue('+');
+  expect(await sequential.evaluate(input=>input.selectionStart)).toBe(1);
+  await sequential.pressSequentially('442079460018');
+  await single.fill('+442079460018');
+  const result=await page.evaluate(()=>Object.fromEntries(Object.entries(window.auditPhone).map(([name,{form,input,countrySelect,binding}])=>[name,{
+   display:input.value,submitted:new FormData(form).get('phone'),country:countrySelect.value,model:binding.getSnapshot().value,valid:input.checkValidity()
+  }])));
+  const expected={display:international?'+44 20 7946 0018':'20 7946 0018',submitted:'+442079460018',country:'GB',model:'+442079460018',valid:true};
+  expect(result).toEqual({sequential:expected,single:expected});
+ });
+}

@@ -19,13 +19,16 @@ export function readPhone(raw: string, selected: CountryCode, international: boo
   const fallback = phoneCountry(selected)
   const source = parseIncompletePhoneNumber(raw)
   const parser = new AsYouType(fallback)
-  parser.input(source)
-  const country = source.startsWith('+') ? parser.getCountry() ?? fallback : fallback
+  const draft = parser.input(source)
+  const parsedCountry = parser.getCountry()
+  const country = source.startsWith('+') ? parsedCountry ?? fallback : fallback
   const callingCode = getCountryCallingCode(country)
   const nationalNumber = parser.getNumber()?.nationalNumber ?? (source.startsWith('+') ? source.slice(1).replace(new RegExp(`^${callingCode}`), '') : source)
   const value = nationalNumber ? parser.getNumberValue() ?? `+${callingCode}${nationalNumber}` : ''
-  const display = new AsYouType().input(value)
-  const formatted = international ? display : display.replace(new RegExp(`^\\+${callingCode}\\s?`), '')
+  // Do not discard an explicit international prefix before its country is resolved.
+  const unresolvedInternational = source.startsWith('+') && !parsedCountry
+  const display = unresolvedInternational ? draft : new AsYouType().input(value)
+  const formatted = international || unresolvedInternational ? display : display.replace(new RegExp(`^\\+${callingCode}\\s?`), '')
   return { country, callingCode: `+${callingCode}`, nationalNumber, value, formatted, isPossible: parser.isPossible() }
 }
 

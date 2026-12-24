@@ -63,6 +63,7 @@ export function mountPhoneInput(options:PhoneBindingOptions):PhoneBinding{
     if(full&&allowed.has(next.country))country=next.country;
     publish(next,notify);
     if(caret!==undefined&&!disposed&&input.matches(':focus')){
+      if(full&&caret===raw.length){input.setSelectionRange(input.value.length,input.value.length);return;}
       const removed=full?next.callingCode.length-1:Math.max(0,parseDigits(raw).length-before.nationalNumber.length);
       const count=Math.max(0,parseDigits(raw.slice(0,caret)).length-removed)+(international&&next.value?next.callingCode.length-1:0);
       let index=0,digits=0;
