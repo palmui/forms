@@ -1,5 +1,17 @@
 import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/fixture.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
+// Synthetic events are not OS clipboard operations. Firefox ignores the
+// constructor's DataTransfer; make the intended fixture data observable.
+async function dispatchTextPaste(locator,text){
+ return locator.evaluate((el,text)=>{
+  const data=new DataTransfer();data.setData('text/plain',text);
+  const event=new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true});
+  if(event.clipboardData?.getData('text/plain')!==text)Object.defineProperty(event,'clipboardData',{value:data});
+  if(event.clipboardData.getData('text/plain')!==text)throw Error('Paste fixture lost its data');
+  return !el.dispatchEvent(event);
+ },text);
+}
+
 test('native OTP handles Unicode input, paste, form validation, reset and teardown',async({page})=>{
  const first=page.getByRole('textbox',{name:'Code 1'}),second=page.getByRole('textbox',{name:'Code 2'});
  const state=()=>page.evaluate(()=>window.otp.getSnapshot());
@@ -13,10 +25,7 @@ test('native OTP handles Unicode input, paste, form validation, reset and teardo
  await second.focus();await page.keyboard.press('Backspace');await expect(page.locator('#code')).toHaveValue('134');
  expect(await state()).toEqual({value:'134',slots:['1','','3','4'],complete:false,valid:false});
  expect(await first.evaluate(el=>el.validity.customError)).toBe(true);
- const canceled=await second.evaluate(el=>{
-  const clipboardData=new DataTransfer();clipboardData.setData('text/plain','５');
-  return !el.dispatchEvent(new ClipboardEvent('paste',{clipboardData,bubbles:true,cancelable:true}));
- });
+ const canceled=await dispatchTextPaste(second,'５');
  expect(canceled).toBe(true);
  await expect(page.locator('#code')).toHaveValue('1534');
  expect(await state()).toEqual({value:'1534',slots:['1','5','3','4'],complete:true,valid:true});
@@ -115,10 +124,7 @@ test('native tags share suggestion rules, keyboard editing and repeated canonica
 test('native tag paste, IME, safe text, external form ownership and teardown',async({page})=>{
  const input=page.getByRole('combobox',{name:'Tags'}),host=page.locator('#tags-host');
  await input.focus();
- await input.evaluate(el=>{
-  const data=new DataTransfer();data.setData('text/plain','a\nb');
-  el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
- });
+ await dispatchTextPaste(input,'a\nb');
  expect(await page.evaluate(()=>window.tags.getSnapshot().values)).toEqual(['Café','a','b']);
  await page.evaluate(()=>window.tags.setValue([]));
  await input.evaluate(el=>{
