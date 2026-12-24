@@ -42,6 +42,17 @@ The root and focused subpaths (`number`, `length`, `currency`, `email`, `phone`,
 
 The caller supplies surrounding markup, accessible labels and optional status visuals. Do not mount multiple bindings on the same elements. Dynamic form-owner changes and dynamic disabled/readonly attributes should be followed by a model update or remount. Native and Vue renderers have different rendering and slot contracts.
 
+For compound Email and Phone, synchronously update the binding after changing an ancestor fieldset's disabled state, including re-enabling it, **before** reading FormData or requesting submission. This is required even if the hidden field and picker are siblings of the fieldset; an unchanged value does not emit a change callback. For example:
+
+```ts
+fieldset.disabled = true;
+email.setValue(email.getSnapshot().value);
+// After enabling the fieldset, use the same synchronization step.
+fieldset.disabled = false;
+email.setValue(email.getSnapshot().value);
+// Apply the same pattern to a Phone binding.
+```
+
 ### Tag input rules
 
 `createTagInputRules(options)` provides framework-independent canonical suggestions, accent/case-insensitive filtering, validation and batch insertion. Its `suggestions` and `filter()` return detached suggestion records, including keyword arrays. Its `candidate()` and `append()` return explicit acceptance/rejection results without mutating the caller's values. For editing, pass the other tags to `candidate()`. `tagSeparator()` handles literal delimiters. Tag styles are available at `@palmui/forms/tag-input.css` (use together with the base form and popup styles). Disabled suggestions cannot be inserted by typing their value or label.
