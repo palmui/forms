@@ -36,7 +36,7 @@ export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={})
  const document=host.ownerDocument,view=document.defaultView;
  if(!view||!host.isConnected)throw new Error('SearchInput requires a connected host');
  const scope=createCleanupScope();
- let options={...initial},disposed=false,visible=false,restoringFocus=false,popupScope:CleanupScope|undefined;
+ let options={...initial},disposed=false,visible=false,closing=false,restoringFocus=false,popupScope:CleanupScope|undefined;
  let panelCleanup:(()=>void)|undefined,panelBinding:SearchPanelBinding|undefined,panelRenderer:SearchInputOptions['renderPanel'];
  const root=make(document,'div','palm-ui-search-input'),popup=make(document,'div','palm-ui-search-input__dropdown'),status=make(document,'span','palm-ui-search-input__status');
  const clear=make(document,'button','palm-ui-input-action palm-ui-search-input__clear');clear.type='button';
@@ -96,15 +96,17 @@ export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={})
    Object.assign(popup.style,{left:geometry.left+'px',top:geometry.top+'px',width:geometry.width+'px',maxHeight:geometry.maxHeight+'px',transform:geometry.transform??''});
  }
  function close(restoreFocus=false){
-   if(!visible)return;visible=false;
+   if(!visible)return;visible=false;closing=true;
    const previous=popupScope;popupScope=undefined;
-   try{previous?.dispose();}finally{try{releasePanel();}finally{
+   // Cleanup is caller code; a synchronous show must not reuse a popup
+   // whose DOM and listeners are still being retired by this close.
+   try{try{previous?.dispose();}finally{try{releasePanel();}finally{
      if(typeof popup.hidePopover==='function'&&popup.matches(':popover-open'))popup.hidePopover();
      popup.remove();popup.replaceChildren();set(input,'aria-controls',undefined);if(restoreFocus&&!disposed){restoringFocus=true;try{input.focus({preventScroll:true});}finally{restoringFocus=false;}}
-   }}
+   }}}finally{closing=false;}
  }
  function show(){
-   if(visible||disposed||restoringFocus||blocked()||!options.renderPanel)return;
+   if(visible||disposed||closing||restoringFocus||blocked()||!options.renderPanel)return;
    visible=true;popupScope=createCleanupScope();root.append(popup);
    try{
      refreshPanel();if(!visible||disposed)return;

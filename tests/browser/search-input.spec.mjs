@@ -97,3 +97,40 @@ test('native search popup follows its anchor during closed shadow scrolling',asy
  expect(result.before.top-result.before.anchor).toBeCloseTo(8,4);
  expect(result.after.top-result.after.anchor).toBeCloseTo(8,4);
 });
+
+test('search close stays coherent when panel cleanup requests a synchronous reopen',async({page})=>{
+ const results=await page.evaluate(async()=>{
+  const {mountSearchInput}=await import('/dist/search-input.js');
+  const results=[];
+  for(const mode of ['document','open','closed'])for(const kind of ['cleanup','binding','throwing cleanup']){
+   const outer=document.createElement('div');outer.style.cssText='position:fixed;top:24px;left:24px;width:280px';document.body.append(outer);
+   const tree=mode==='document'?outer:outer.attachShadow({mode}),host=document.createElement('div');tree.append(host);
+   let mounts=0,cleanups=0;
+   const field=mountSearchInput(host,{renderPanel(panel){
+    mounts++;panel.textContent='Rendered results';
+    const dispose=()=>{if(++cleanups===1){field.show();if(kind==='throwing cleanup')throw Error('cleanup failed');}};
+    return kind==='binding'?{update(){},destroy:dispose}:dispose;
+   }});
+   const read=()=>{
+    const panels=[...host.querySelectorAll('.palm-ui-search-input__dropdown')],controls=field.input.getAttribute('aria-controls');
+    return {open:field.open,panels:panels.length,popovers:panels.filter(panel=>panel.matches(':popover-open')).length,
+     controlsOwned:panels.length===1&&controls===panels[0].id,hasControls:controls!==null,mounts,cleanups};
+   };
+   try{
+    field.show();const before=read();
+    let error=null;try{field.close(true);}catch(cause){error=cause.message;}
+    const closed=read();field.show();const reopened=read();field.destroy();
+    results.push({mode,kind,before,closed,reopened,error,destroyed:read()});
+   }finally{field.destroy();outer.remove();}
+  }
+  return results;
+ });
+ expect(results).toHaveLength(9);
+ for(const {mode,kind,before,closed,reopened,error,destroyed} of results){
+  expect(before).toEqual({open:true,panels:1,popovers:1,controlsOwned:true,hasControls:true,mounts:1,cleanups:0});
+  expect(closed,`${mode}/${kind}`).toEqual({open:false,panels:0,popovers:0,controlsOwned:false,hasControls:false,mounts:1,cleanups:1});
+  expect(reopened).toEqual({...before,mounts:2,cleanups:1});
+  expect(error).toBe(kind==='throwing cleanup'?'cleanup failed':null);
+  expect(destroyed).toEqual({...closed,mounts:2,cleanups:2});
+ }
+});
