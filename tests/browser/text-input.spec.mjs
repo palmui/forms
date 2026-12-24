@@ -58,3 +58,43 @@ test('native text reset cannot overwrite a newer masked value or plain edit',asy
    reset:{value:'1234',text:'1234',serialized:'1234'},
  });
 });
+
+test('masked group immediately restores incomplete-value validation after re-enable',async({page})=>{
+ const results=await page.evaluate(async()=>{
+  const {mountTextInput,mountInputField,mountInputGroup}=await import('/dist/index.js');
+  const results=[];
+  for(const [kind,mount] of [['text',mountTextInput],['field',mountInputField],['group',mountInputGroup]])for(const baseline of ['1234','12345678'])for(const resetWhileDisabled of [false,true]){
+   const form=document.createElement('form'),host=document.createElement('div'),submit=document.createElement('button'),reset=document.createElement('button'),other=document.createElement('input');
+   submit.type='submit';reset.type='reset';other.name='other';other.defaultValue='control';form.append(host,other,submit,reset);document.body.append(form);
+   const changes=[],submitted=[];
+   form.addEventListener('submit',event=>{event.preventDefault();submitted.push(Object.fromEntries(new FormData(form)));});
+   const binding=mount(host,{label:'Code',name:'code',value:baseline,mask:'0000 0000',unmask:true,required:true,onChange:value=>changes.push(value)});
+   const capture=()=>{
+    const previous=submitted.length;
+    const valid=form.checkValidity(),customError=binding.input.validity.customError,disabled=binding.input.matches(':disabled'),value=new FormData(form).get('code');
+    submit.click();
+    return {valid,customError,disabled,value,submitted:submitted.length===previous?null:submitted.at(-1)};
+   };
+   try{
+    const initial=capture();
+    if(resetWhileDisabled)binding.update({value:'98765432'});
+    binding.update({disabled:true});
+    if(resetWhileDisabled){reset.click();await new Promise(resolve=>setTimeout(resolve,30));}
+    const disabled=capture();
+    binding.update({disabled:false});
+    const enabled=capture();
+    results.push({kind,baseline,resetWhileDisabled,initial,disabled,enabled,changes});
+   }finally{binding.destroy();form.remove();}
+  }
+  return results;
+ });
+ expect(results).toHaveLength(12);
+ for(const {kind,baseline,resetWhileDisabled,initial,disabled,enabled,changes} of results){
+  const valid=baseline.length===8;
+  const expected={valid,customError:!valid,disabled:false,value:baseline,submitted:valid?{code:baseline,other:'control'}:null};
+  expect(initial,`${kind}/${baseline}/initial`).toEqual(expected);
+  expect(disabled).toEqual({valid:true,customError:false,disabled:true,value:null,submitted:{other:'control'}});
+  expect(enabled,`${kind}/${baseline}/reset=${resetWhileDisabled}`).toEqual(expected);
+  expect(changes).toEqual(resetWhileDisabled?[baseline]:[]);
+ }
+});

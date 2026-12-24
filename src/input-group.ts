@@ -35,5 +35,5 @@ export function mountInputGroup(host:HTMLElement,initial:InputGroupOptions):Inpu
    if(b){if(end.firstChild!==b||end.childNodes.length!==1)end.replaceChildren(b);if(end.parentNode!==group)group.append(end);}else{end.remove();end.replaceChildren();}
  }
  render();
- return {element:field.element,input:input.input,get value(){return input.value;},start,end,setSegments:segments,focus:()=>input.focus(),update(patch){if(disposed)return;options={...options,...patch};field.update({...options,labelId});input.update({...patch,size:undefined,...field.context,onChange:changed});options.value=input.value;render();},destroy(){if(disposed)return;disposed=true;try{input.destroy();}finally{field.destroy();}}};
+ return {element:field.element,input:input.input,get value(){return input.value;},start,end,setSegments:segments,focus:()=>input.focus(),update(patch){if(disposed)return;options={...options,...patch};field.update({...options,labelId});render();input.update({...patch,size:undefined,...field.context,onChange:changed});options.value=input.value;},destroy(){if(disposed)return;disposed=true;try{input.destroy();}finally{field.destroy();}}};
 }
