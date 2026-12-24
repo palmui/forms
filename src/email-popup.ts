@@ -124,7 +124,7 @@ export function createEmailSuggestionPopup(input:HTMLInputElement,options:EmailS
     on(scope,input,'keydown',key);
     on(scope,list,'pointerdown',event=>{if(rowIndex(event)>=0)event.preventDefault();});
     on(scope,list,'pointermove',event=>{const index=rowIndex(event);if(event.pointerType!=='touch'&&index>=0)highlight(index);});
-    on(scope,list,'click',event=>{const index=rowIndex(event);if(index>=0)choose(index);});
+    on(scope,list,'click',event=>{if(event.defaultPrevented)return;const index=rowIndex(event);if(index>=0)choose(index);});
   }catch(error){destroy();throw error;}
   return {refresh,dismiss,destroy};
 }
