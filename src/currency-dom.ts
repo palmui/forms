@@ -120,7 +120,7 @@ export function mountCurrencyInput(options:CurrencyBindingOptions):CurrencyBindi
         scope.add(repeat.destroy);
       }else{
         on(scope,button,'pointerdown',event=>{if(input.matches(':focus'))event.preventDefault();});
-        on(scope,button,'click',()=>{move(direction);});
+        on(scope,button,'click',event=>{if(!event.defaultPrevented)move(direction);});
       }
     }
     scope.add(listenFormReset(input,resetGuard));
