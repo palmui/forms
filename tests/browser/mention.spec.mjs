@@ -34,3 +34,36 @@ for (const mode of ['textarea', 'contenteditable']) {
     } finally { await page.evaluate(() => window.api.destroy()); }
   });
 }
+
+for(const mode of ['textarea','contenteditable'])for(const emit of ['default','false']){
+  test('Mention programmatic input events in '+mode+' with '+emit,async({page})=>{
+    await page.goto('/tests/browser/mention.html?mode='+mode+'&emit='+emit);
+    await expect(page.locator('body')).toHaveAttribute('data-ready','true');
+    const editor=page.getByRole('textbox',{name:'Mention input'}),dropdown=page.locator('.fixture-mention');
+    const read=()=>editor.evaluate(el=>({text:el instanceof HTMLTextAreaElement?el.value:el.textContent,inputs:window.api.inputs(),mentions:window.api.mentions(),selections:[...window.api.selections]}));
+    try{
+      const before=await read();
+      await page.evaluate(()=>window.api.push({id:42,name:'Sam Lee'}));
+      const pushed=await read();
+      expect(pushed.text).toContain('@Sam Lee');
+      expect(pushed.mentions).toEqual([{id:'42',name:'Sam Lee'}]);
+      expect(pushed.inputs-before.inputs).toBe(emit==='default'?1:0);
+      expect(pushed.selections).toEqual([]);
+      await page.evaluate(()=>window.api.clear());
+      const cleared=await read();
+      expect(cleared.text).toBe('');
+      expect(cleared.mentions).toEqual([]);
+      expect(cleared.inputs-pushed.inputs).toBe(emit==='default'?1:0);
+      expect(cleared.selections).toEqual([]);
+      // Ordinary user selection emits an input regardless of the programmatic flag.
+      await editor.click();await editor.pressSequentially('@Al');
+      await expect(dropdown.locator('.mention-item').filter({hasText:'Alex Morgan'})).toBeVisible();
+      const typed=await read();
+      await editor.press('ArrowDown');await editor.press('Enter');
+      await expect.poll(()=>read()).toMatchObject({inputs:typed.inputs+1,mentions:[{id:'1',name:'Alex Morgan'}],selections:['Alex Morgan']});
+      expect((await read()).text).toContain('@Alex Morgan');
+      await expect(editor).toBeFocused();
+    }finally{await page.evaluate(()=>window.api.destroy());}
+    await expect(dropdown).toHaveCount(0);await expect(editor).toBeAttached();
+  });
+}
