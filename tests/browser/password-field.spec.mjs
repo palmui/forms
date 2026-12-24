@@ -65,3 +65,37 @@ test('destroy cancels a currently running assessment without publishing its late
  expect(await page.evaluate(()=>window.api.states)).toEqual(before);
  expect(await page.evaluate(()=>window.api.field.value)).toBe('');
 });
+
+for(const mode of ['document','open','closed']){
+ test('password toggle preserves pointer focus and selection in '+mode,async({page})=>{
+  const point=await page.evaluate(async mode=>{
+   const {mountPasswordField}=await import('/dist/index.js');
+   const outer=document.createElement('div');outer.style.cssText='position:fixed;top:24px;left:24px;width:280px';document.body.append(outer);
+   const tree=mode==='document'?outer:outer.attachShadow({mode}),host=document.createElement('div');tree.append(host);
+   const field=mountPasswordField(host,{value:'fixture-only',showStrength:false});
+   const toggle=field.element.querySelector('.palm-ui-password-input__toggle');
+   // Supply dimensions independent of document styles inside shadow roots.
+   toggle.style.cssText='position:fixed;left:200px;top:80px;width:40px;height:40px;display:grid;place-items:center;z-index:100';
+   toggle.querySelector('svg').style.cssText='width:20px;height:20px';
+   field.focus();field.input.setSelectionRange(2,7);
+   window.focusFixture={outer,field,toggle};
+   const rect=toggle.getBoundingClientRect(),x=rect.x+rect.width/2,y=rect.y+rect.height/2;
+   const hit=toggle.getRootNode().elementFromPoint(x,y);
+   if(!toggle.contains(hit))throw Error('Fixture pointer misses toggle');
+   return {x,y};
+  },mode);
+  try{
+   await page.mouse.click(point.x,point.y);
+   const read=()=>page.evaluate(()=>{
+    const {field,toggle}=window.focusFixture;
+    return {visible:field.visible,type:field.input.type,focused:field.input.matches(':focus'),selection:[field.input.selectionStart,field.input.selectionEnd],value:field.value,pressed:toggle.getAttribute('aria-pressed')};
+   });
+   expect(await read()).toEqual({visible:true,type:'text',focused:true,selection:[2,7],value:'fixture-only',pressed:'true'});
+   // Keyboard activation must still work when the toggle itself owns focus.
+   await page.evaluate(()=>window.focusFixture.toggle.focus());
+   await page.keyboard.press('Space');
+   expect(await read()).toEqual({visible:false,type:'password',focused:false,selection:[2,7],value:'fixture-only',pressed:'false'});
+   expect(await page.evaluate(()=>window.focusFixture.toggle.matches(':focus'))).toBe(true);
+  }finally{await page.evaluate(()=>{window.focusFixture.field.destroy();window.focusFixture.outer.remove();delete window.focusFixture;});}
+ });
+}

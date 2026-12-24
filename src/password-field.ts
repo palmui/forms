@@ -74,7 +74,7 @@ export function mountPasswordField(host:HTMLElement,initial:PasswordFieldOptions
    if(notify&&!disposed)options.onVisibleChange?.(next);
  }
  function click(){if(!input.matches(':disabled'))setVisible(!visible,true);}
- function preserveFocus(event:PointerEvent){if(document.activeElement===input)event.preventDefault();}
+ function preserveFocus(event:PointerEvent){if(input.matches(':focus'))event.preventDefault();}
  toggle.addEventListener('click',click);toggle.addEventListener('pointerdown',preserveFocus);
  scope.add(()=>{toggle.removeEventListener('click',click);toggle.removeEventListener('pointerdown',preserveFocus);});
  scope.add(listenFormReset(input,()=>setVisible(false,true)));
