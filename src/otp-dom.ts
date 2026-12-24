@@ -39,7 +39,7 @@ export function mountOtpInput(options:OtpBindingOptions):OtpBinding {
     if(disposed)return;
     const next=store.getSnapshot();
     inputs.forEach((input,i)=>{if(!composing.has(i)&&input.value!==next.slots[i])input.value=next.slots[i]??'';});
-    hidden.value=next.value;hidden.disabled=first!.matches(':disabled');
+    hidden.value=next.value;hidden.disabled=inputs.some(input=>input.matches(':disabled'));
     first!.setCustomValidity(next.valid?'':'Введите код из '+length+' символов.');
   }
   function publish(slots:readonly string[],notify:boolean,complete:boolean){

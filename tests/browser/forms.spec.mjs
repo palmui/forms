@@ -40,6 +40,77 @@ test('native OTP handles Unicode input, paste, form validation, reset and teardo
  await first.fill('7');await expect(page.locator('#code')).toHaveValue('');
  expect(await state()).toEqual({value:'',slots:['','','',''],complete:false,valid:false});
 });
+test('mixed disabled OTP slots exclude the whole code from native submission',async({page})=>{
+ const results=await page.evaluate(async()=>{
+  const results=[];
+  for(const mode of ['document','open','closed'])for(const kind of ['first','middle','last','all','fieldset-legend'])for(const baseline of ['1','123']){
+   const host=document.createElement('div');document.body.append(host);
+   const root=mode==='document'?host:host.attachShadow({mode});
+   const form=document.createElement('form'),fieldset=document.createElement('fieldset'),legend=document.createElement('legend');
+   const slots=Array.from({length:3},()=>document.createElement('input'));
+   const hidden=document.createElement('input'),unrelated=document.createElement('input');
+   const submit=document.createElement('button'),reset=document.createElement('button');
+   hidden.type='hidden';hidden.name='code';unrelated.name='other';unrelated.defaultValue='original';
+   submit.type='submit';reset.type='reset';submit.textContent='Submit';reset.textContent='Reset';
+   fieldset.append(legend,...slots);if(kind==='fieldset-legend')legend.append(slots[0]);
+   form.append(fieldset,hidden,unrelated,submit,reset);root.append(form);
+   const setDisabled=value=>{
+    if(kind==='fieldset-legend')fieldset.disabled=value;
+    else if(kind==='all')slots.forEach(slot=>slot.disabled=value);
+    else slots[['first','middle','last'].indexOf(kind)].disabled=value;
+   };
+   const submitted=[];
+   form.addEventListener('submit',event=>{event.preventDefault();submitted.push(Object.fromEntries(new FormData(form)));});
+   setDisabled(true);
+   const changes=[],completed=[];
+   const binding=window.mountOtpInput({inputs:slots,hidden,value:baseline,required:true,onChange:value=>changes.push(value),onComplete:value=>completed.push(value)});
+   const capture=()=>{
+    const {value,complete,valid}=binding.getSnapshot(),data=Object.fromEntries(new FormData(form));
+    const previous=submitted.length;submit.click();
+    return {value,complete,valid,hiddenDisabled:hidden.disabled,hasCode:Object.hasOwn(data,'code'),nativeSubmission:submitted.length===previous?null:submitted.at(-1)};
+   };
+   try{
+    const initiallyDisabled=capture();
+    setDisabled(false);binding.refresh();const enabled=capture();
+    binding.setValue('789');unrelated.value='edited';
+    setDisabled(true);binding.refresh();reset.click();
+    // Reset synchronization runs after the browser restores the form values.
+    await new Promise(resolve=>setTimeout(resolve,0));
+    const disabledAfterReset=capture();
+    setDisabled(false);binding.refresh();const reenabled=capture();
+    binding.destroy();
+    results.push({mode,kind,baseline,initiallyDisabled,enabled,disabledAfterReset,reenabled,changes,completed,restored:!hidden.disabled});
+   }finally{binding.destroy();host.remove();}
+  }
+  return results;
+ });
+ for(const {mode,kind,baseline,initiallyDisabled,enabled,disabledAfterReset,reenabled,changes,completed,restored} of results){
+  const complete=baseline==='123';
+  expect(initiallyDisabled,`${mode}/${kind}/${baseline}`).toEqual({value:baseline,complete,valid:true,hiddenDisabled:true,hasCode:false,nativeSubmission:{other:'original'}});
+  expect(enabled).toEqual({value:baseline,complete,valid:complete,hiddenDisabled:false,hasCode:true,nativeSubmission:complete?{code:baseline,other:'original'}:null});
+  expect(disabledAfterReset).toEqual(initiallyDisabled);
+  expect(reenabled).toEqual(enabled);
+  expect(changes).toEqual([baseline]);
+  expect(completed).toEqual([]);
+  expect(restored).toBe(true);
+ }
+ expect(results).toHaveLength(30);
+});
+
+test('read-only OTP slots keep their canonical form value',async({page})=>{
+ const result=await page.evaluate(()=>{
+  const form=document.createElement('form'),slots=Array.from({length:3},()=>document.createElement('input'));
+  const hidden=document.createElement('input');hidden.type='hidden';hidden.name='code';
+  form.append(...slots,hidden);document.body.append(form);
+  slots[1].readOnly=true;
+  const binding=window.mountOtpInput({inputs:slots,hidden,value:'123',required:true});
+  try{
+   return {disabled:hidden.disabled,value:new FormData(form).get('code'),valid:binding.getSnapshot().valid};
+  }finally{binding.destroy();form.remove();}
+ });
+ expect(result).toEqual({disabled:false,value:'123',valid:true});
+});
+
 test('email suggestions preserve case and canonical form values, with native reset',async({page})=>{
  const plain=page.getByLabel('Plain email');await plain.fill('Case@ex');
  await expect(page.locator('datalist option')).toHaveCount(2);
