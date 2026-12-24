@@ -91,7 +91,8 @@ export function mountEmailInput(options:EmailBindingOptions):EmailBinding{
       scope.add(popup.destroy);
     }else if(!combined&&options.suggestDomains!==false&&presets.length){
       preserveAttributes(scope,input,['list']);
-      list=doc.createElement('datalist');do{list.id='palm-ui-email-domains-'+ ++sequence;}while(doc.getElementById(list.id));
+      const tree=input.getRootNode() as Partial<Document|ShadowRoot>;
+      list=doc.createElement('datalist');do{list.id='palm-ui-email-domains-'+ ++sequence;}while(tree.getElementById?.(list.id));
       input.after(list);scope.add(()=>list?.remove());input.setAttribute('list',list.id);
     }
     editing=bindTextEditing(scope,input,edit,sync,resetGuard.invalidate);
