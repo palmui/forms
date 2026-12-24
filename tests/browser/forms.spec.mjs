@@ -545,3 +545,42 @@ test('native tag navigation retains rows when the canonical suggestions are unch
  });
  expect(result).toEqual({count:2,retained:true,active:'Alpha'});
 });
+
+test('native tag ARIA references belong uniquely to the mounted hint and option despite reserved IDs',async({page})=>{
+ const results=await page.evaluate(()=>{
+  const results=[];
+  for(const mode of ['document','open','closed'])for(const kind of ['description','option','both','none']){
+   const outer=document.createElement('div');outer.style.cssText='position:fixed;top:24px;left:24px;width:280px';document.body.append(outer);
+   const tree=mode==='document'?document:outer.attachShadow({mode}),container=mode==='document'?outer:tree;
+   const probeHost=document.createElement('div'),host=document.createElement('div');container.append(probeHost);
+   const probe=window.mountTagInput(probeHost);const prefix=probe.input.id.replace(/\d+$/,number=>String(Number(number)+1));probe.destroy();probeHost.remove();
+   const reservations=[];
+   for(const suffix of [...(kind==='description'||kind==='both'?['-description']:[]),...(kind==='option'||kind==='both'?['-list-0','-list-1']:[])]){
+    const reservation=document.createElement('span');reservation.id=prefix+suffix;reservation.textContent='Caller-owned';container.append(reservation);reservations.push({node:reservation,id:reservation.id});
+   }
+   container.append(host);
+   const binding=window.mountTagInput(host,{hint:'Own hint',suggestions:['Alpha','Beta'],openOnFocus:true});
+   const read=(attribute,expectedRole)=>{
+    const id=binding.input.getAttribute(attribute),matches=[...tree.querySelectorAll('[id]')].filter(node=>node.id===id);
+    const node=tree.getElementById(id);
+    return {count:matches.length,own:host.contains(node),text:node?.textContent,role:expectedRole?node?.getAttribute('role'):null};
+   };
+   const down=()=>binding.input.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+   try{
+    binding.focus();down();
+    const description=read('aria-describedby',false),first=read('aria-activedescendant',true);
+    down();const second=read('aria-activedescendant',true);
+    binding.destroy();
+    results.push({mode,kind,description,first,second,untouched:reservations.every(({node,id})=>node.isConnected&&node.id===id&&node.textContent==='Caller-owned')});
+   }finally{binding.destroy();outer.remove();}
+  }
+  return results;
+ });
+ expect(results).toHaveLength(12);
+ for(const {mode,kind,description,first,second,untouched} of results){
+  expect(description,`${mode}/${kind}/description`).toEqual({count:1,own:true,text:'Own hint',role:null});
+  expect(first,`${mode}/${kind}/first`).toEqual({count:1,own:true,text:'Alpha',role:'option'});
+  expect(second,`${mode}/${kind}/second`).toEqual({count:1,own:true,text:'Beta',role:'option'});
+  expect(untouched).toBe(true);
+ }
+});

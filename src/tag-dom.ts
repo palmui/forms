@@ -73,7 +73,7 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
   field.classList.add('palm-ui-field-appearance--' + (options.appearance ?? 'filled'), 'palm-ui-field-size--' + (options.size ?? 'md'));
   let id: string;
   const tree = host.getRootNode() as Document | ShadowRoot;
-  do { id = 'palm-ui-native-tags-' + ++sequence; } while (tree.getElementById?.(id) || tree.getElementById?.(id + '-list'));
+  do { id = 'palm-ui-native-tags-' + ++sequence; } while (tree.getElementById?.(id) || tree.getElementById?.(id + '-list') || tree.getElementById?.(id + '-description'));
   const label = make('label', 'palm-ui-field__label');
   label.htmlFor = id; label.textContent = options.label ?? 'Теги';
   if (options.required) {
@@ -186,9 +186,15 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
     }
     const sameRows = renderedOptions.length === rows.length && renderedOptions.every((option, i) => option.value === rows[i]?.value);
     if (!sameRows) {
-      popup.replaceChildren(...rows.map((option, index) => {
+      // Retire old rows before allocating IDs so filtering can reuse their
+      // IDs while avoiding any caller-owned IDs in the same tree.
+      popup.replaceChildren();
+      popup.append(...rows.map((option, index) => {
         const node = make('div', 'palm-ui-dropdown-menu__item palm-ui-tag-input__option');
-        node.id = popup.id + '-' + index; node.dataset.optionIndex = String(index); node.setAttribute('role', 'option');
+        const base = popup.id + '-' + index;
+        let optionId = base, suffix = 0;
+        while (tree.getElementById?.(optionId)) optionId = base + '-' + ++suffix;
+        node.id = optionId; node.dataset.optionIndex = String(index); node.setAttribute('role', 'option');
         if (option.disabled) node.setAttribute('aria-disabled', 'true');
         const text = make('span'); text.textContent = option.label ?? option.value; node.append(text);
         if (option.description) {
@@ -203,7 +209,8 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
     expanded = true; popup.hidden = false;
     if (topLayer && !popup.matches(':popover-open')) popup.showPopover();
     input.setAttribute('aria-expanded', 'true'); input.setAttribute('aria-controls', popup.id);
-    if (active >= 0) input.setAttribute('aria-activedescendant', popup.id + '-' + active);
+    const activeId = active >= 0 ? popup.children[active]?.id : undefined;
+    if (activeId) input.setAttribute('aria-activedescendant', activeId);
     else input.removeAttribute('aria-activedescendant');
     position();
   }
