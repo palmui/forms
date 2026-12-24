@@ -139,3 +139,71 @@ test('a throwing progress observer does not strand a newer queued worker request
     assert.deepEqual(next, { status: 'resolved', value: 4 });
   } finally { estimator.dispose(); }
 });
+
+test('synchronous worker factory reentry retains only the newest queued estimate and retires the worker', async () => {
+  const workers = [], outer = context(1), nested = context(2);
+  let inner;
+  const estimator = createPasswordWorkerEstimator(() => {
+    const worker = { sent: [], terminated: 0, postMessage(request) { this.sent.push(request); }, terminate() { this.terminated++; } };
+    workers.push(worker);
+    if (workers.length === 1) inner = observed(estimator.estimate('nested', nested));
+    return worker;
+  });
+  try {
+    const first = observed(estimator.estimate('outer', outer));
+    await turn();
+    assert.equal(first.name, 'AbortError');
+    const sent = workers.flatMap(worker => worker.sent.map(request => ({ worker, request })));
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].request.value, 'nested');
+    sent[0].worker.onmessage({ data: { id: sent[0].request.id, score: 3 } });
+    await turn();
+    assert.deepEqual(inner, { status: 'resolved', value: 3 });
+    assert.equal(listeners(outer.signal), 0);
+    assert.equal(listeners(nested.signal), 0);
+    estimator.dispose();
+    assert.deepEqual(workers.map(worker => worker.terminated), [1]);
+  } finally { estimator.dispose(); nested.controller.abort(); }
+});
+
+test('disposing from the worker factory retires the returned worker and rejects the estimate', async () => {
+  const ctx = context(1);
+  const worker = { terminated: 0, sent: [], postMessage(request) { this.sent.push(request); }, terminate() { this.terminated++; } };
+  const estimator = createPasswordWorkerEstimator(() => {
+    estimator.dispose();
+    return worker;
+  });
+  try {
+    const result = observed(estimator.estimate('fixture', ctx));
+    await turn();
+    assert.equal(result.name, 'AbortError');
+    assert.equal(listeners(ctx.signal), 0);
+    assert.equal(worker.sent.length, 0);
+    assert.equal(worker.terminated, 1);
+  } finally { estimator.dispose(); }
+});
+
+test('aborting in the worker factory does not dispatch canceled work and allows another estimate', async () => {
+  const ctx = context(1), next = context(2), workers = [];
+  const estimator = createPasswordWorkerEstimator(() => {
+    const worker = { sent: [], terminated: 0, postMessage(request) { this.sent.push(request); }, terminate() { this.terminated++; } };
+    workers.push(worker);
+    if (workers.length === 1) ctx.controller.abort();
+    return worker;
+  });
+  try {
+    const canceled = observed(estimator.estimate('canceled', ctx));
+    await turn();
+    assert.equal(canceled.name, 'AbortError');
+    assert.equal(listeners(ctx.signal), 0);
+    assert.equal(workers.flatMap(worker => worker.sent).length, 0);
+    const latest = observed(estimator.estimate('next', next));
+    const worker = workers.at(-1);
+    assert.equal(worker.sent.length, 1);
+    worker.onmessage({ data: { id: worker.sent[0].id, score: 2 } });
+    await turn();
+    assert.deepEqual(latest, { status: 'resolved', value: 2 });
+    assert.equal(listeners(next.signal), 0);
+  } finally { estimator.dispose(); }
+  assert.ok(workers.every(worker => worker.terminated === 1));
+});

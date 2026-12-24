@@ -13,7 +13,7 @@ interface Job {
 /** One lazy worker per mounted password field; only the newest waiting job is kept. */
 export function createPasswordWorkerEstimator(createWorker: () => Worker, progress?: (score: PasswordStrengthScore, generation: number) => void) {
   let worker: Worker | undefined, serial = 0, inFlight: { id: number; generation: number } | undefined
-  let current: Job | undefined, queued: Job | undefined, disposed = false
+  let current: Job | undefined, queued: Job | undefined, disposed = false, creating = false
   const aborted = () => new DOMException('Password estimate canceled', 'AbortError')
   function detach(job: Job) { job.context.signal.removeEventListener('abort', job.abort) }
   function fail(error: Error) {
@@ -29,10 +29,15 @@ export function createPasswordWorkerEstimator(createWorker: () => Worker, progre
     }
   }
   function flush() {
-    if (disposed || inFlight !== undefined || !queued) return
+    if (disposed || creating || inFlight !== undefined || !queued) return
     try {
       if (!worker) {
-        const instance = createWorker()
+        // The user-supplied factory may synchronously enqueue a newer
+        // estimate, abort the pending job or dispose the adapter.
+        creating = true
+        let instance: Worker
+        try { instance = createWorker() } finally { creating = false }
+        if (disposed) { instance.terminate(); return }
         worker = instance
         instance.onmessage = ({ data }: MessageEvent<StrengthResponse>) => {
           const completed = inFlight
@@ -56,6 +61,7 @@ export function createPasswordWorkerEstimator(createWorker: () => Worker, progre
           if (!disposed && worker === instance) fail(new Error('Invalid password estimate response'))
         }
       }
+      if (!queued) return
       current = queued; queued = undefined; inFlight = { id: current.id, generation: current.context.generation }
       const request: StrengthRequest = { id: current.id, value: current.value, userInputs: [...current.context.userInputs] }
       worker.postMessage(request)
