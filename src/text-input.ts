@@ -123,7 +123,9 @@ export function mountTextInput(host:HTMLElement,initial:TextInputOptions={}):Tex
     attr(input,'aria-label',options.ariaLabel);attr(input,'aria-describedby',options.describedBy);attr(input,'aria-invalid',options.invalid?'true':undefined);
     attr(input,'maxlength',textLimit(options.maxlength)===undefined?undefined:String(textLimit(options.maxlength)));
     input.disabled=Boolean(options.disabled);input.readOnly=Boolean(options.readonly);input.required=Boolean(options.required);
-    configureMask();sync();
+    configureMask();
+    // Presentation can change during an IME edit without replacing its draft.
+    if(composing&&!mask){form();validity();}else sync();
   }
   function start(){composing=!blocked();if(composing)resetGuard.invalidate();}
   function end(){if(!composing){sync();return;}composing=false;edit();}
@@ -145,7 +147,7 @@ export function mountTextInput(host:HTMLElement,initial:TextInputOptions={}):Tex
       const modeChanged=previous.unmask!==next.unmask&&previous.mask===next.mask&&Boolean(next.mask);
       const nextValue='value'in patch?patch.value??'':modeChanged&&mask?(next.unmask?mask.unmaskedValue:mask.value):value;
       options=next;value=nextValue;
-      if(options.disabled||options.readonly||'value'in patch||previous.mask!==options.mask)composing=false;
+      if(options.disabled||options.readonly||'value'in patch||previous.mask!==options.mask||input.type!==(options.mask?'text':options.type??'text'))composing=false;
       present();
       if('value'in patch||modeChanged||previous.mask!==options.mask)resetGuard.invalidate();
     },
