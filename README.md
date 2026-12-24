@@ -4,7 +4,7 @@ Native form bindings and headless TypeScript utilities for text, number, currenc
 
 ## Setup
 
-Source-package documentation for 0.1.0; registry availability is not assumed. Obtain compatible source-built archives of core, tokens, styles, select (for SearchInput and themed email suggestions), forms; the [gallery bootstrap](https://github.com/palmui/palmui.github.io/blob/main/scripts/bootstrap.mjs) records a pinned dependency set and packaging order. Install the matching archives in the consumer application. For styled DOM controls, import:
+Source-package documentation for 0.1.0; registry availability is not assumed. Obtain compatible source-built archives of core, tokens, styles, forms, and optionally select (for the themed email suggestion stylesheet); the [gallery bootstrap](https://github.com/palmui/palmui.github.io/blob/main/scripts/bootstrap.mjs) records a pinned dependency set and packaging order. Install the matching archives in the consumer application. For styled DOM controls, import:
 
 ```ts
 import '@palmui/tokens/palm.css';
@@ -71,7 +71,7 @@ email.setValue(email.getSnapshot().value);
 
 ### Native SearchInput
 
-Import `mountSearchInput` from `@palmui/forms/search` with the optional `@palmui/select` peer. This avoids coupling unrelated form consumers to Select. SearchInput uses the same select popup geometry as Vue. `renderPanel(panel,{query,loading,close})` renders application-owned results and may return cleanup. It supports focus/click opening, outside dismissal, Escape, clearing, loading announcements and `onSearch` on Enter. Load `@palmui/forms/styles.css`. External updates are silent.
+Import `mountSearchInput` from `@palmui/forms/search`. SearchInput shares Core popup geometry with Select and Vue without importing the optional Select JavaScript package. `renderPanel(panel,{query,loading,close})` renders application-owned results and may return cleanup. It supports focus/click opening, outside dismissal, Escape, clearing, loading announcements and `onSearch` on Enter. Load `@palmui/forms/styles.css`. External updates are silent.
 
 For a stateful search panel, `renderPanel` may return `{ update(context), destroy() }`. The existing panel and focused controls are retained while its renderer identity is unchanged. Legacy renderers returning a cleanup function continue to remount on updates. `close(true)` restores input focus without reopening the panel. Synchronous `show()` calls from panel cleanup are ignored while the close is in progress; the panel can be opened again after close returns.
 

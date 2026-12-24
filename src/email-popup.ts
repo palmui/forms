@@ -1,5 +1,4 @@
-import { createCleanupScope, listenOutsideInteraction, listenToViewport, observeAnchorVisibility, viewportBounds, type CleanupScope } from '@palmui/core';
-import { selectPopupGeometry } from '@palmui/select';
+import { popupGeometry, createCleanupScope, listenOutsideInteraction, listenToViewport, observeAnchorVisibility, viewportBounds, type CleanupScope } from '@palmui/core';
 import { emailSuggestions, type EmailSuggestion } from './email.js';
 import { blocked, on, preserveAttributes } from './dom-lifecycle.js';
 
@@ -38,7 +37,7 @@ export function createEmailSuggestionPopup(input:HTMLInputElement,options:EmailS
     if(!visible||disposed)return;
     const rect=anchor.getBoundingClientRect(),viewport=viewportBounds(view!);
     if(!anchor.isConnected||rect.bottom<=viewport.top||rect.top>=viewport.top+viewport.height||rect.right<=viewport.left||rect.left>=viewport.left+viewport.width){dismiss();return;}
-    const geometry=selectPopupGeometry({anchor:rect,viewport,popupWidth:panel.getBoundingClientRect().width,popupHeight:panel.offsetHeight,fitContent:true});
+    const geometry=popupGeometry({anchor:rect,viewport,popupWidth:panel.getBoundingClientRect().width,popupHeight:panel.offsetHeight,fitContent:true});
     Object.assign(panel.style,{left:geometry.left+'px',top:geometry.top+'px',width:geometry.width+'px',maxHeight:geometry.maxHeight+'px',transform:geometry.transform??''});
     panel.dataset.placement=geometry.placement;
   }

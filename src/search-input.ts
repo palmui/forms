@@ -1,5 +1,4 @@
-import { createCleanupScope, listenOutsideInteraction, listenToViewport, observeAnchorVisibility, viewportBounds, type CleanupScope } from '@palmui/core';
-import { selectPopupGeometry } from '@palmui/select';
+import { popupGeometry, createCleanupScope, listenOutsideInteraction, listenToViewport, observeAnchorVisibility, viewportBounds, type CleanupScope } from '@palmui/core';
 import { mountTextInput, type TextInputOptions, type TextInputBinding, type FieldAppearance } from './text-input.js';
 export interface SearchPanelContext {readonly query:string;readonly loading:boolean;close():void}
 /** Retained panel content may update without replacing focused controls. */
@@ -31,7 +30,7 @@ function glyph(document:Document,name:keyof typeof paths){
 function make<K extends keyof HTMLElementTagNameMap>(document:Document,tag:K,cls=''):HTMLElementTagNameMap[K]{const element=document.createElement(tag);element.className=cls;return element;}
 function set(element:Element,name:string,value:string|undefined){if(value===undefined)element.removeAttribute(name);else element.setAttribute(name,value);}
 
-/** The popup uses the exact shared Select geometry and remains independent of Vue. */
+/** The popup uses the Core geometry shared with Select and remains independent of Vue. */
 export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={}):SearchInputBinding{
  const document=host.ownerDocument,view=document.defaultView;
  if(!view||!host.isConnected)throw new Error('SearchInput requires a connected host');
@@ -92,7 +91,7 @@ export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={})
    if(!visible||disposed)return;
    const rect=input.getBoundingClientRect(),viewport=viewportBounds(view!);
    if(!input.isConnected||rect.bottom<=viewport.top||rect.top>=viewport.top+viewport.height||rect.right<=viewport.left||rect.left>=viewport.left+viewport.width){close();return;}
-   const geometry=selectPopupGeometry({anchor:rect,viewport});
+   const geometry=popupGeometry({anchor:rect,viewport});
    Object.assign(popup.style,{left:geometry.left+'px',top:geometry.top+'px',width:geometry.width+'px',maxHeight:geometry.maxHeight+'px',transform:geometry.transform??''});
  }
  function close(restoreFocus=false){
