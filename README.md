@@ -22,6 +22,8 @@ stepNumber(0.1, 0.1, 1, 0, 1); // 0.2
 
 For native fields, load the CSS in the application entry. Number and currency utilities can be used without a DOM or CSS.
 
+Native reset subscriptions follow connected moves between DOM roots after mutation delivery. When moving a control to a new root and different form owner, allow mutation delivery before resetting the new form. If reattaching a previously detached subtree or requiring a same-task reset on an unknown new owner, remount the binding after relocation. The same known form may be moved and reset synchronously.
+
 ## API overview
 
 ### Value algorithms and assessment
