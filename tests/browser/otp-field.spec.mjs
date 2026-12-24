@@ -94,3 +94,37 @@ test('native OTP reset preserves newer writes and edits, including same-value up
    events:['1234','1'],complete:['1234'],
  });
 });
+
+test('every OTP slot resolves the current hint or error in its own root',async({page})=>{
+ const results=await page.evaluate(async()=>{
+  const {mountOtpField}=await import('/dist/index.js');
+  const results=[];
+  for(const mode of ['document','open','closed']){
+   const outer=document.createElement('div');document.body.append(outer);
+   const tree=mode==='document'?outer:outer.attachShadow({mode}),host=document.createElement('div'),keep=document.createElement('span');
+   keep.textContent='keep';host.append(keep);tree.append(host);
+   const field=mountOtpField(host,{id:'description-fixture-'+mode,label:'Code',length:4,hint:'Enter four digits'});
+   const read=()=>field.inputs.map(input=>{
+    const ref=input.getAttribute('aria-describedby'),root=input.getRootNode(),target=ref?root.getElementById(ref):null;
+    return {ref:ref!==null,unique:ref?[...root.querySelectorAll('[id]')].filter(el=>el.id===ref).length:0,own:target?field.element.contains(target):false,text:target?.textContent??null,live:target?.getAttribute('aria-live')??null,invalid:input.getAttribute('aria-invalid')};
+   });
+   try{
+    const hint=read();
+    field.update({error:'Incorrect code'});const error=read();
+    field.update({error:undefined});const restored=read();
+    field.update({hint:undefined});const cleared=read();
+    field.destroy();results.push({mode,hint,error,restored,cleared,destroyed:!field.element.isConnected&&host.children.length===1&&host.firstChild===keep});
+   }finally{field.destroy();outer.remove();}
+  }
+  return results;
+ });
+ expect(results).toHaveLength(3);
+ for(const {mode,hint,error,restored,cleared,destroyed} of results){
+  const hintSlot={ref:true,unique:1,own:true,text:'Enter four digits',live:null,invalid:null};
+  expect(hint,mode).toEqual(Array(4).fill(hintSlot));
+  expect(error).toEqual(Array(4).fill({ref:true,unique:1,own:true,text:'Incorrect code',live:'polite',invalid:'true'}));
+  expect(restored).toEqual(Array(4).fill(hintSlot));
+  expect(cleared).toEqual(Array(4).fill({ref:false,unique:0,own:false,text:null,live:null,invalid:null}));
+  expect(destroyed).toBe(true);
+ }
+});
