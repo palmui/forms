@@ -26,4 +26,9 @@
 @keyframes palm-ui-otp-ring { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes palm-ui-otp-error { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(calc(var(--palm-space-1) * -1)); } 40%, 80% { transform: translateX(var(--palm-space-1)); } }
 @media (prefers-reduced-motion: reduce) { .palm-ui-otp-input *, .palm-ui-otp-input__caret { animation: none !important; transition: none !important; } }
-@media (forced-colors: active) { .palm-ui-otp-input__slot { border-color: CanvasText; } .palm-ui-otp-input__slot[data-active] { outline: var(--palm-control-indicator-width) solid Highlight; } .palm-ui-otp-input__digit { color: CanvasText; } .palm-ui-otp-input__caret { background: CanvasText; } .palm-ui-otp-input__ring rect { stroke: Highlight; } }
+/* The existing live-region text also distinguishes feedback without color or motion.
+   Do not reserve a second message when an explicit field error is already shown. */
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .palm-ui-otp-input__sr-only:not(:empty) { position: static; inline-size: auto; block-size: auto; overflow: visible; clip-path: none; white-space: normal; font-size: var(--palm-font-size-sm); }
+}
+@media (forced-colors: active) { .palm-ui-otp-input__slot { border-color: CanvasText; } .palm-ui-otp-input__slot[data-active] { outline: var(--palm-control-indicator-width) solid Highlight; } .palm-ui-otp-input__digit { color: CanvasText; } .palm-ui-otp-input__caret { background: CanvasText; } .palm-ui-otp-input__ring rect { stroke: Highlight; } .palm-ui-otp-input[data-status="error"] .palm-ui-otp-input__ring rect { stroke: CanvasText; } }
