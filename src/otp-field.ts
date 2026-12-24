@@ -17,6 +17,9 @@ export interface OtpFieldBinding {
   update(options:Partial<OtpFieldOptions>):void;focus(index?:number):void;destroy():void;
 }
 let sequence=0;
+// Reserve every suffix the generated field can emit, not just the slots
+// rendered now: a later resize or hint/error update must remain collision-free.
+const generatedSuffixes=['label','hint','error',...Array.from({length:otpLength(Number.MAX_SAFE_INTEGER)},(_,index)=>String(index))];
 function make<K extends keyof HTMLElementTagNameMap>(document:Document,tag:K,classes=''):HTMLElementTagNameMap[K]{const node=document.createElement(tag);node.className=classes;return node;}
 function attr(node:Element,key:string,value:string|undefined){if(value===undefined)node.removeAttribute(key);else node.setAttribute(key,value);}
 
@@ -24,7 +27,8 @@ function attr(node:Element,key:string,value:string|undefined){if(value===undefin
 export function mountOtpField(host:HTMLElement,initial:OtpFieldOptions={}):OtpFieldBinding {
   const document=host.ownerDocument;
   if(!host.isConnected)throw new Error('OtpField requires a connected host');
-  let generated:string;do{generated='palm-otp-'+(++sequence);}while(document.getElementById(generated+'-0'));
+  const tree=host.getRootNode() as Document|ShadowRoot;
+  let generated:string;do{generated='palm-otp-'+(++sequence);}while(generatedSuffixes.some(suffix=>tree.getElementById(generated+'-'+suffix)));
   let options={...initial},disposed=false,active=0,focused=false;
   const baseline=initial.value??'';
   const root=make(document,'div','palm-ui-otp-input'),label=make(document,'label','palm-ui-field__label'),labelText=document.createTextNode('');
