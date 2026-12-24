@@ -364,3 +364,35 @@ for (const mode of ['open','closed']) {
   expect(result).toEqual({opened:true,inputInside:true,popupInside:true,selected:['Alpha'],reopened:true,siblingClosed:true,openedAgain:true,documentClosed:true});
  });
 }
+
+test('low-level number binding synchronizes effective bounds without changing value snapshots', async ({page}) => {
+ const result=await page.evaluate(async()=>{
+  const {createNumberController,mountNumberInput}=await import('/dist/index.js');
+  const results=[];
+  for(const mode of ['document','open','closed'])for(const authored of [false,true]){
+   const host=document.createElement('div');document.body.append(host);
+   const root=mode==='document'?host:host.attachShadow({mode});
+   const input=document.createElement('input');root.append(input);
+   if(authored){input.setAttribute('role','textbox');input.setAttribute('aria-valuemin','0');input.setAttribute('aria-valuemax','100');input.setAttribute('aria-valuenow','42');}
+   const controller=createNumberController({value:5,min:2,max:8});
+   const read=()=>['role','aria-valuemin','aria-valuemax','aria-valuenow'].map(name=>input.getAttribute(name));
+   const original=read(),binding=mountNumberInput(input,controller);
+   try{
+    const initial=read();controller.step(1,100);const capped=read();
+    controller.setValue(3);const unchanged=controller.getSnapshot();let notifications=0;
+    const stop=controller.subscribe(()=>notifications++);
+    try{
+     controller.configure({min:-1});const oneSided=read();
+     const stable=controller.getSnapshot()===unchanged&&notifications===0;
+     controller.configure({max:4});const upperOnly=read();
+     binding.destroy();const restored=read();
+     controller.configure({min:0,max:10});const afterDestroy=read();
+     results.push({initial,capped,oneSided,upperOnly,stable,restored:JSON.stringify(restored)===JSON.stringify(original),afterDestroy:JSON.stringify(afterDestroy)===JSON.stringify(original)});
+    }finally{stop();}
+   }finally{binding.destroy();controller.destroy();host.remove();}
+  }
+  return results;
+ });
+ expect(result).toHaveLength(6);
+ for(const entry of result)expect(entry).toEqual({initial:['spinbutton','2','8','5'],capped:['spinbutton','2','8','8'],oneSided:['spinbutton','-1',null,'3'],upperOnly:['spinbutton',null,'4','3'],stable:true,restored:true,afterDestroy:true});
+});

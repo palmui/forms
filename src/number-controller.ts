@@ -27,13 +27,17 @@ export interface NumberController extends ReadableStore<NumberState> {
   reset(): void;
   destroy(): void;
 }
-const numberRevisions = new WeakMap<NumberController, () => number>();
+interface NumberBounds { readonly min: number | undefined; readonly max: number | undefined; readonly invalid: boolean }
+const numberInternals = new WeakMap<NumberController, {
+  revision(): number;
+  bounds: ReadableStore<NumberBounds>;
+}>();
 const display = (value: number | null) => value === null ? '' : String(value);
 export function createNumberController(initial: NumberOptions = {}): NumberController {
   let options = { ...initial };
   const baseline = finiteNumber(initial.value);
   let disposed = false, revision = 0;
-  function bounds() {
+  function bounds(): NumberBounds {
     const min = finiteNumber(options.min) ?? undefined;
     const max = finiteNumber(options.max) ?? undefined;
     return { min, max, invalid: min !== undefined && max !== undefined && min > max };
@@ -47,6 +51,8 @@ export function createNumberController(initial: NumberOptions = {}): NumberContr
     return Object.freeze({ value, draft, valid: error === null, error });
   }
   const store = createStore<NumberState>(state(baseline, display(baseline)));
+  // Bound metadata changes independently of the public value snapshot.
+  const boundsStore = createStore<NumberBounds>(bounds());
   function blocked() { return disposed || options.disabled || options.readonly || bounds().invalid; }
   function publish(value: number | null, draft: string, notify: boolean) {
     if (disposed) return;
@@ -63,6 +69,8 @@ export function createNumberController(initial: NumberOptions = {}): NumberContr
     configure(next) {
       if (disposed) return;
       options = { ...next };
+      const previousBounds = boundsStore.getSnapshot(), nextBounds = bounds();
+      if (previousBounds.min !== nextBounds.min || previousBounds.max !== nextBounds.max) boundsStore.setSnapshot(nextBounds);
       const previous = store.getSnapshot();
       if (options.disabled || options.readonly) publish(previous.value, display(previous.value), false);
       else publish(previous.value, previous.draft, false);
@@ -90,9 +98,9 @@ export function createNumberController(initial: NumberOptions = {}): NumberContr
       publish(next, display(next), true);
     },
     reset() { publish(baseline, display(baseline), true); },
-    destroy() { if (!disposed) { disposed = true; store.destroy(); } },
+    destroy() { if (!disposed) { disposed = true; boundsStore.destroy(); store.destroy(); } },
   };
-  numberRevisions.set(controller, () => revision);
+  numberInternals.set(controller, { revision: () => revision, bounds: boundsStore });
   return controller;
 }
 
@@ -101,9 +109,18 @@ export interface NumberBinding { readonly controller: NumberController; destroy(
 export function mountNumberInput(input: HTMLInputElement, controller: NumberController): NumberBinding {
   if (input.type !== 'text') throw new TypeError('Number input binding requires type=text');
   const scope = createCleanupScope();
+  const internals = numberInternals.get(controller);
   let composing = false;
   const previous = ['role', 'aria-valuemin', 'aria-valuemax', 'aria-valuenow'].map(name => [name, input.getAttribute(name)] as const);
   const previousValidity = input.validity.customError ? input.validationMessage : '';
+  function syncBounds() {
+    if (scope.disposed || !internals) return;
+    const { min, max, invalid } = internals.bounds.getSnapshot();
+    for (const [name, value] of [['aria-valuemin', min], ['aria-valuemax', max]] as const) {
+      if (invalid || value === undefined) input.removeAttribute(name);
+      else input.setAttribute(name, String(value));
+    }
+  }
   function sync() {
     if (scope.disposed) return;
     const state = controller.getSnapshot();
@@ -121,11 +138,15 @@ export function mountNumberInput(input: HTMLInputElement, controller: NumberCont
     input.setAttribute('role', 'spinbutton');
     scope.add(() => { for (const [name, value] of previous) { if (value === null) input.removeAttribute(name); else input.setAttribute(name, value); } input.setCustomValidity(previousValidity); });
     scope.add(controller.subscribe(sync));
+    if (internals) {
+      scope.add(internals.bounds.subscribe(syncBounds));
+      syncBounds();
+    }
     scope.add(listenFormReset(input, { capture() {
-      const snapshot = controller.getSnapshot(), revision = numberRevisions.get(controller)?.();
+      const snapshot = controller.getSnapshot(), revision = internals?.revision();
       const reset = resetGuard.capture();
       return () => {
-        if (controller.getSnapshot() !== snapshot || numberRevisions.get(controller)?.() !== revision) sync();
+        if (controller.getSnapshot() !== snapshot || internals?.revision() !== revision) sync();
         else reset();
       };
     } }));
