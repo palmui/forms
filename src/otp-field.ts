@@ -1,4 +1,6 @@
-import { mountOtpInput, type OtpBinding } from './otp-dom.js';
+import { listenFormReset, type Cleanup } from '@palmui/core';
+import { mountOtpSlots } from './otp-dom.js';
+import { createResetGuard } from './dom-lifecycle.js';
 import { otpLength, normalizeOtp, type OtpInputType } from './otp.js';
 import type { FieldAppearance, TextFieldSize } from './text-input.js';
 
@@ -33,13 +35,14 @@ export function mountOtpField(host:HTMLElement,initial:OtpFieldOptions={}):OtpFi
   const hidden=make(document,'input');hidden.type='hidden';
   const message=make(document,'span'),statusText=make(document,'span','palm-ui-otp-input__sr-only');statusText.setAttribute('role','status');statusText.setAttribute('aria-live','polite');
   root.append(label,row,hidden,statusText);host.append(root);
-  let binding:OtpBinding|undefined,unsubscribe:(()=>void)|undefined;
+  let controller:ReturnType<typeof mountOtpSlots>|undefined,unsubscribe:Cleanup|undefined,stopReset:Cleanup|undefined;
+  const resetGuard=createResetGuard(()=>controller?.reset(),()=>controller?.restore());
   type Slot={element:HTMLDivElement;input:HTMLInputElement;digit:HTMLSpanElement;ring:SVGSVGElement};
   let slots:Slot[]=[];
   const id=()=>options.id??generated;
   const length=()=>otpLength(options.length);
   const status=()=>options.error||options.status==='error'?'error':options.status??'idle';
-  const current=()=>binding?.getSnapshot().value??options.value??'';
+  const current=()=>controller?.binding.getSnapshot().value??options.value??'';
   const inactive=()=>Boolean(options.disabled||options.readonly);
   function renderActive(){
     for(const [index,slot] of slots.entries()){
@@ -48,10 +51,10 @@ export function mountOtpField(host:HTMLElement,initial:OtpFieldOptions={}):OtpFi
     caret.hidden=!focused||inactive();caret.style.display=caret.hidden?'none':'';
     const ratio=(active+.5)/length();
     caret.style.left='calc('+ratio*100+'% + '+(ratio-.5)+' * var(--palm-otp-gap))';
-    caret.classList.toggle('palm-ui-otp-input__caret--filled',Boolean(binding?.getSnapshot().slots[active]));
+    caret.classList.toggle('palm-ui-otp-input__caret--filled',Boolean(controller?.binding.getSnapshot().slots[active]));
   }
   function renderDigits(){
-    const snapshot=binding?.getSnapshot();if(!snapshot)return;
+    const snapshot=controller?.binding.getSnapshot();if(!snapshot)return;
     for(const [index,slot] of slots.entries()){
       const value=snapshot.slots[index]??'';
       if(value){slot.digit.textContent=options.mask?'•':value;if(slot.digit.parentNode!==slot.element)slot.element.append(slot.digit);}
@@ -78,10 +81,10 @@ export function mountOtpField(host:HTMLElement,initial:OtpFieldOptions={}):OtpFi
       attr(input,'aria-required',options.required?'true':undefined);attr(input,'aria-invalid',state==='error'?'true':undefined);attr(input,'aria-describedby',description);
       if(state!=='idle'){if(slot.ring.parentNode!==slot.element)slot.element.append(slot.ring);}else slot.ring.remove();
     }
-    binding?.refresh();renderDigits();
+    controller?.binding.refresh();renderDigits();
   }
   function build(value:string){
-    unsubscribe?.();unsubscribe=undefined;binding?.destroy();binding=undefined;row.replaceChildren();slots=[];
+    unsubscribe?.();unsubscribe=undefined;controller?.binding.destroy();controller=undefined;row.replaceChildren();slots=[];focused=false;
     active=Math.max(0,Math.min(active,length()-1));row.style.setProperty('--palm-otp-length',String(length()));
     for(let index=0;index<length();index++){
       const element=make(document,'div','palm-ui-otp-input__slot'),input=make(document,'input','palm-ui-otp-input__native'),digit=make(document,'span','palm-ui-otp-input__digit');
@@ -91,9 +94,9 @@ export function mountOtpField(host:HTMLElement,initial:OtpFieldOptions={}):OtpFi
       slots.push({element,input,digit,ring});row.append(element);
     }
     row.append(caret);presentation();
-    binding=mountOtpInput({inputs:slots.map(slot=>slot.input),hidden,value,resetValue:baseline,type:options.type,
-      onChange(value){options.value=value;options.onChange?.(value);},onComplete(value){options.onComplete?.(value);}});
-    unsubscribe=binding.subscribe(renderDigits);renderDigits();
+    controller=mountOtpSlots({inputs:slots.map(slot=>slot.input),hidden,value,resetValue:baseline,type:options.type,
+      onChange(value){options.value=value;options.onChange?.(value);},onComplete(value){options.onComplete?.(value);}},resetGuard.invalidate);
+    unsubscribe=controller.binding.subscribe(renderDigits);renderDigits();
   }
   function activate(event:Event){
     const index=slots.findIndex(slot=>slot.input===event.target);if(index<0)return;active=index;focused=true;renderActive();
@@ -101,15 +104,22 @@ export function mountOtpField(host:HTMLElement,initial:OtpFieldOptions={}):OtpFi
   }
   function blur(event:FocusEvent){if(slots.some(slot=>slot.input===event.relatedTarget))return;focused=false;renderActive();}
   row.addEventListener('focusin',activate);row.addEventListener('click',activate);row.addEventListener('focusout',blur);
-  function destroy(){if(disposed)return;disposed=true;row.removeEventListener('focusin',activate);row.removeEventListener('click',activate);row.removeEventListener('focusout',blur);try{unsubscribe?.();binding?.destroy();}finally{binding=undefined;slots=[];root.remove();}}
-  try{build(baseline);if(options.autofocus&&!options.disabled)binding?.focus(0);}catch(cause){destroy();throw cause;}
-  return {element:root,get inputs(){return slots.map(slot=>slot.input);},get value(){return current();},focus(index){if(!disposed)binding?.focus(index);},
+  function destroy(){if(disposed)return;disposed=true;row.removeEventListener('focusin',activate);row.removeEventListener('click',activate);row.removeEventListener('focusout',blur);try{stopReset?.();unsubscribe?.();controller?.binding.destroy();}finally{controller=undefined;slots=[];root.remove();}}
+  try{build(baseline);stopReset=listenFormReset(hidden,resetGuard);if(options.autofocus&&!options.disabled)controller?.binding.focus(0);}catch(cause){destroy();throw cause;}
+  return {element:root,get inputs(){return slots.map(slot=>slot.input);},get value(){return current();},focus(index){if(!disposed)controller?.binding.focus(index);},
     update(patch){
       if(disposed)return;
-      const previous=options,next={...options,...patch},value='value'in patch?patch.value??'':current(),restore=slots.some(slot=>slot.input===document.activeElement);
+      const previous=options,next={...options,...patch},value='value'in patch?patch.value??'':current(),restore=slots.some(slot=>slot.input.matches(':focus'));
       const structural=otpLength(previous.length)!==otpLength(next.length)||previous.type!==next.type||previous.form!==next.form;
       options=next;
-      if(structural){build(normalizeOtp(value,length(),options.type).join(''));if(restore&&!options.disabled)binding?.focus(active);}
-      else{presentation();if('value'in patch)binding?.setValue(value);renderDigits();}
+      if(structural){
+        // A structural rebuild does not itself supersede the captured reset.
+        // An explicit value, even an identical value, does.
+        if('value'in patch)resetGuard.invalidate();
+        build(normalizeOtp(value,length(),options.type).join(''));
+        const target=slots[active]?.input;
+        if(restore&&target&&document.activeElement===document.body&&!target.matches(':disabled'))controller?.binding.focus(active);
+      }
+      else{presentation();if('value'in patch)controller?.binding.setValue(value);renderDigits();}
     },destroy};
 }

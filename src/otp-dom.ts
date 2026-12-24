@@ -22,6 +22,12 @@ export interface OtpBinding extends ReadableStore<OtpState>{
 }
 /** Bind the caller's slot inputs and canonical hidden input. No markup is replaced. */
 export function mountOtpInput(options:OtpBindingOptions):OtpBinding {
+  return mountOtpSlots(options).binding;
+}
+
+/** Internal controller: a composed field can own the reset subscription at
+ * the stable field boundary rather than at a disposable set of slots. */
+export function mountOtpSlots(options:OtpBindingOptions,invalidateReset?:()=>void): {binding:OtpBinding;reset():void;restore():void} {
   const inputs=[...options.inputs],length=inputs.length,first=inputs[0];
   if(!first||length>32)throw new RangeError('OTP requires 1–32 input slots');
   const hidden=options.hidden,type=options.type??'numbers';
@@ -62,7 +68,7 @@ export function mountOtpInput(options:OtpBindingOptions):OtpBinding {
     if(disposed||unavailable()){sync();return;}
     const result=editOtp(store.getSnapshot().slots,raw,index,type);
     if(!result){sync();return;}
-    resetGuard.invalidate();publish(result.slots,true,true);
+    invalidate();publish(result.slots,true,true);
     // Consumer callbacks may replace the code, disable the field or dispose
     // the binding. Do not apply a stale edit's focus/terminal state afterwards.
     if(!disposed&&!unavailable()&&result.slots.every((char,i)=>store.getSnapshot().slots[i]===char)){
@@ -78,10 +84,12 @@ export function mountOtpInput(options:OtpBindingOptions):OtpBinding {
     if(event.key==='Backspace'||event.key==='Delete'){
       event.preventDefault();const slots=[...store.getSnapshot().slots];
       if(event.key==='Backspace'&&!slots[index])focus(index-1);
-      else{slots[index]='';resetGuard.invalidate();publish(slots,true,false);focus(index);}
+      else{slots[index]='';invalidate();publish(slots,true,false);focus(index);}
     }else if(event.key.length===1&&!otpCharacters(event.key,type).length)event.preventDefault();
   }
-  const resetGuard=createResetGuard(()=>{composing.cancel();atEnd=false;publish(normalizeOtp(options.resetValue??baseline,length,type),true,false);},sync);
+  function reset(){composing.cancel();atEnd=false;publish(normalizeOtp(options.resetValue??baseline,length,type),true,false);}
+  const resetGuard=createResetGuard(reset,sync);
+  const invalidate=invalidateReset??resetGuard.invalidate;
   try{
     claim(scope,[...inputs,hidden]);scope.add(store.destroy);preserveAttributes(scope,hidden,['disabled']);preserveValidity(scope,first);
     inputs.forEach((input,index)=>{
@@ -94,7 +102,7 @@ export function mountOtpInput(options:OtpBindingOptions):OtpBinding {
         if(action==='edit')edit(input.value,index);
         else if(action==='restore')sync();
       });
-      on(scope,input,'compositionstart',()=>{if(!unavailable()){resetGuard.invalidate();composing.begin(index);}});
+      on(scope,input,'compositionstart',()=>{if(!unavailable()){invalidate();composing.begin(index);}});
       on(scope,input,'compositionend',()=>{if(composing.end(index))edit(input.value,index);else sync();});
       on(scope,input,'paste',event=>{
         if(event.defaultPrevented||!event.clipboardData)return;
@@ -104,8 +112,9 @@ export function mountOtpInput(options:OtpBindingOptions):OtpBinding {
       });
       on(scope,input,'keydown',event=>key(event,index));
     });
-    scope.add(listenFormReset(first,resetGuard));
+    if(!invalidateReset)scope.add(listenFormReset(first,resetGuard));
     sync();
   }catch(error){scope.dispose();throw error;}
-  return {getSnapshot:store.getSnapshot,subscribe:store.subscribe,focus,refresh(){if(disposed)return;if(unavailable())composing.cancel();publish(store.getSnapshot().slots,false,false);},setValue(value){if(disposed)return;resetGuard.invalidate();composing.cancel();atEnd=false;publish(normalizeOtp(value,length,type),false,false);},destroy(){if(disposed)return;disposed=true;composing.cancel();scope.dispose();}};
+  const binding:OtpBinding={getSnapshot:store.getSnapshot,subscribe:store.subscribe,focus,refresh(){if(disposed)return;if(unavailable())composing.cancel();publish(store.getSnapshot().slots,false,false);},setValue(value){if(disposed)return;invalidate();composing.cancel();atEnd=false;publish(normalizeOtp(value,length,type),false,false);},destroy(){if(disposed)return;disposed=true;composing.cancel();scope.dispose();}};
+  return {binding,reset,restore:sync};
 }
