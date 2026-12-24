@@ -43,6 +43,14 @@ jobs:
           (cd .dependencies/styles && npm pack --pack-destination "$RUNNER_TEMP")
           (cd .dependencies/select && npm install --ignore-scripts --no-save "$RUNNER_TEMP/palmui-core-0.1.0.tgz" "$RUNNER_TEMP/palmui-tokens-0.1.0.tgz" && npm pack --pack-destination "$RUNNER_TEMP")
       - run: npm install --ignore-scripts --no-save "$RUNNER_TEMP/palmui-core-0.1.0.tgz" "$RUNNER_TEMP/palmui-tokens-0.1.0.tgz" "$RUNNER_TEMP/palmui-styles-0.1.0.tgz" "$RUNNER_TEMP/palmui-select-0.1.0.tgz" "libphonenumber-js@1.13.18" "@zxcvbn-ts/core@4.3.0" "@zxcvbn-ts/language-common@4.2.0" "@zxcvbn-ts/language-en@4.1.2" "@zxcvbn-ts/language-ru@4.1.1" "imask@7.6.1"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '20.19.0'
+      - name: Verify the minimum supported Node.js version
+        run: npm test
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
       - name: Run unit tests and report compiled module coverage
         run: npm run test:coverage
       - run: npx playwright install --with-deps chromium
