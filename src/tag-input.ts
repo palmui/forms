@@ -69,6 +69,10 @@ export function tagSeparator(delimiters: readonly string[]): RegExp | undefined 
   return escaped.length ? new RegExp(escaped.join('|'), 'u') : undefined;
 }
 
+function copySuggestion(option: TagInputSuggestion): TagInputSuggestion {
+  return { ...option, ...(option.keywords ? { keywords: [...option.keywords] } : {}) };
+}
+
 export function createTagInputRules(options: TagInputRuleOptions = {}) {
   const max = tagLimit(options.max);
   const allowDuplicates = options.allowDuplicates ?? false;
@@ -77,10 +81,9 @@ export function createTagInputRules(options: TagInputRuleOptions = {}) {
   const byValue = new Map<string, TagInputSuggestion>();
   const byLabel = new Map<string, TagInputSuggestion>();
   for (const raw of options.suggestions ?? []) {
-    const option: TagInputSuggestion = typeof raw === 'string' ? { value: raw } : { ...raw };
+    const option: TagInputSuggestion = typeof raw === 'string' ? { value: raw } : copySuggestion(raw);
     const key = tagKey(option.value);
     if (!key || byValue.has(key)) continue;
-    if (option.keywords) option.keywords = [...option.keywords];
     byValue.set(key, option);
     const label = option.label ? tagKey(option.label) : '';
     if (label && !byLabel.has(label)) byLabel.set(label, option);
@@ -94,7 +97,7 @@ export function createTagInputRules(options: TagInputRuleOptions = {}) {
     return suggestions.filter(option => {
       if (keys?.has(tagKey(option.value))) return false;
       return [option.label, option.value, ...(option.keywords ?? [])].some(text => Boolean(text && tagKey(text).includes(query)));
-    });
+    }).map(copySuggestion);
   }
 
   function candidate(raw: string, current: readonly string[], seen: ReadonlySet<string> = new Set(current.map(tagKey))): TagCandidate {
@@ -136,7 +139,7 @@ export function createTagInputRules(options: TagInputRuleOptions = {}) {
     return { values: next, added, rejected, rejections };
   }
 
-  return { max, suggestions, display, filter, candidate, append };
+  return { max, get suggestions(): readonly TagInputSuggestion[] { return suggestions.map(copySuggestion); }, display, filter, candidate, append };
 }
 
 export type TagInputRules = ReturnType<typeof createTagInputRules>;

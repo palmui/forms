@@ -530,3 +530,18 @@ for(const international of [true,false]){
   expect(result).toEqual({sequential:expected,single:expected});
  });
 }
+
+test('native tag navigation retains rows when the canonical suggestions are unchanged',async({page})=>{
+ const result=await page.evaluate(()=>{
+  const host=document.createElement('div');host.style.cssText='position:fixed;top:24px;left:24px;width:280px';document.body.append(host);
+  const binding=window.mountTagInput(host,{suggestions:['Alpha','Beta'],openOnFocus:true});
+  try{
+   binding.focus();
+   const old=[...host.querySelectorAll('[role=option]')];
+   binding.input.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+   const current=[...host.querySelectorAll('[role=option]')];
+   return {count:old.length,retained:old.every((row,index)=>row===current[index]),active:current.find(row=>row.id===binding.input.getAttribute('aria-activedescendant'))?.textContent};
+  }finally{binding.destroy();host.remove();}
+ });
+ expect(result).toEqual({count:2,retained:true,active:'Alpha'});
+});

@@ -52,6 +52,7 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
   if (!doc.defaultView || !host.isConnected) throw new Error('TagInput requires a connected host');
   const view = doc.defaultView;
   const scope = createCleanupScope(), rules = createTagInputRules(options);
+  const hasSuggestions = rules.suggestions.length > 0;
   const baseline = snapshotValues(options.value ?? []);
   const messages = { ...tagInputLabels, ...options.labels };
   const delimiters = [...(options.delimiters ?? [',', ';'])];
@@ -179,11 +180,11 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
       expanded = false; active = -1;
       if (topLayer && popup.matches(':popover-open')) popup.hidePopover();
       popup.hidden = true;
-      if (rules.suggestions.length) input.setAttribute('aria-expanded', 'false');
+      if (hasSuggestions) input.setAttribute('aria-expanded', 'false');
       input.removeAttribute('aria-controls'); input.removeAttribute('aria-activedescendant');
       return;
     }
-    const sameRows = renderedOptions.length === rows.length && renderedOptions.every((option, i) => option === rows[i]);
+    const sameRows = renderedOptions.length === rows.length && renderedOptions.every((option, i) => option.value === rows[i]?.value);
     if (!sameRows) {
       popup.replaceChildren(...rows.map((option, index) => {
         const node = make('div', 'palm-ui-dropdown-menu__item palm-ui-tag-input__option');
@@ -214,7 +215,7 @@ export function mountTagInput(host: HTMLElement, options: TagBindingOptions = {}
     input.placeholder = input.readOnly ? '' : options.placeholder ?? 'Добавить тег';
     box.toggleAttribute('data-disabled', input.matches(':disabled'));
     clearButton.hidden = !options.clearable || locked() || (!values.length && !draft);
-    if (rules.suggestions.length) { input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list'); }
+    if (hasSuggestions) { input.setAttribute('role', 'combobox'); input.setAttribute('aria-autocomplete', 'list'); }
     const error = options.error || issue, hint = atLimit() ? message('limit') : options.hint;
     field.toggleAttribute('data-invalid', Boolean(error));
     if (error) { field.dataset.invalid = 'true'; box.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-invalid', 'true'); }

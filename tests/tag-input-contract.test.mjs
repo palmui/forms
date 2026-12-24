@@ -73,3 +73,39 @@ test('batch insertion rejects duplicates of newly added values and retains origi
   assert.deepEqual(rules.append(['   '], current), { values: ['existing'], added: [], rejected: [], rejections: [] });
   assert.deepEqual(current, ['existing']);
 });
+
+test('returned suggestion records cannot desynchronize the acceptance index and filtering', () => {
+  const rules = createTagInputRules({ restrictToSuggestions: true, suggestions: [
+    { value: 'alpha', label: 'Alpha', keywords: ['first'] },
+    { value: 'blocked', label: 'Blocked', disabled: true },
+  ] });
+  // Mutate both public result surfaces, including nested keywords. The
+  // public item type permits mutation but the rule index owns its records.
+  const filtered = rules.filter('', []);
+  filtered[0].value = 'beta';
+  filtered[0].label = 'Changed';
+  filtered[0].keywords[0] = 'changed keyword';
+  filtered[1].disabled = false;
+  const listed = rules.suggestions;
+  listed[0].value = 'gamma';
+  listed[0].keywords[0] = 'other keyword';
+  listed[1].disabled = false;
+  listed.pop();
+  assert.deepEqual(rules.suggestions, [
+    { value: 'alpha', label: 'Alpha', keywords: ['first'] },
+    { value: 'blocked', label: 'Blocked', disabled: true },
+  ]);
+  assert.deepEqual(rules.filter('first', []).map(option => option.value), ['alpha']);
+  assert.deepEqual(rules.filter('changed', []), []);
+  assert.equal(rules.display('alpha'), 'Alpha');
+  assert.deepEqual(rules.candidate('Alpha', []), { accepted: true, value: 'alpha' });
+  assert.deepEqual(rules.candidate('alpha', []), { accepted: true, value: 'alpha' });
+  for (const value of ['beta', 'gamma', 'blocked']) {
+    assert.equal(rules.candidate(value, []).rejection.reason, 'notInList');
+  }
+  assert.deepEqual(rules.filter('', ['alpha']).map(option => option.value), ['blocked']);
+  const result = rules.append(['beta', 'gamma', 'alpha', 'Alpha', 'blocked'], []);
+  assert.deepEqual(result.values, ['alpha']);
+  assert.deepEqual(result.added, ['alpha']);
+  assert.deepEqual(result.rejections.map(item => item.reason), ['notInList', 'notInList', 'duplicate', 'notInList']);
+});
