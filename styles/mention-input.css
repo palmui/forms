@@ -32,3 +32,9 @@
   .mention-dropdown.palm-ui-mention-dropdown[data-mention-type],
   .mention-dropdown.palm-ui-mention-dropdown[data-mention-type] .mention-item { transition: none; }
 }
+@media (forced-colors: active) {
+  .mention-dropdown.palm-ui-mention-dropdown[data-mention-type] .mention-item.mention-active {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+}

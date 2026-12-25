@@ -22,6 +22,10 @@ if (mode === 'contenteditable') {
   editor.setAttribute('aria-multiline', 'true');
 }
 document.querySelector('#host').append(editor);
+if (params.has('two')) {
+  const after = document.createElement('button'); after.textContent = 'After';
+  document.querySelector('#host').append(after);
+}
 const selections = [];
 let inputs = 0, binding;
 editor.addEventListener('input', () => inputs++);
@@ -30,7 +34,8 @@ const mount = () => {
     trigger: '@', debounceDelay: 0,
     dropdownClass: 'fixture-mention',
     ...(params.get('emit') === 'false' ? { emitInputOnProgrammaticChange: false } : {}),
-    searchFunction: async query => [{ id: 1, name: 'Alex Morgan' }].filter(user => user.name.toLowerCase().includes(query.toLowerCase())),
+    searchFunction: async query => [{ id: 1, name: 'Alex Morgan' },
+      ...(params.has('two') ? [{ id: 2, name: 'Alice Jordan' }] : [])].filter(user => user.name.toLowerCase().includes(query.toLowerCase())),
     onMentionSelect: user => selections.push(user.name),
   });
 };
