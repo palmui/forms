@@ -138,9 +138,16 @@ export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={})
    renderPresentation();
  }catch(cause){scope.dispose();throw cause;}
  return {element:root,input,get value(){return query();},get open(){return visible;},show,close,focus:()=>control.focus(),update(patch){
-   if(disposed)return;options={...options,...patch};
+   if(disposed)return;
+   const clearHadFocus=clear.matches(':focus');options={...options,...patch};
    control.update({...patch,type:options.clearable===false?'text':'search',ariaLabel:options.label??'Поиск',placeholder:options.placeholder??'Поиск…',autocomplete:'off',onChange});
    if(blocked()||!options.renderPanel)close();
    renderPresentation();if(visible){refreshPanel();position();}
+   // A silent empty query removes Clear. Recover its keyboard focus only
+   // when no other element has claimed it (including during panel updates).
+   const active=document.activeElement;
+   if(clearHadFocus&&!clear.isConnected&&!query()&&!disposed&&input.isConnected&&!blocked()&&(!active||active===document.body||active===document.documentElement)){
+     restoringFocus=true;try{input.focus({preventScroll:true});}finally{restoringFocus=false;}
+   }
  },destroy(){if(disposed)return;disposed=true;try{close();}finally{scope.dispose();}}};
 }

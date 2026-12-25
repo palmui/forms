@@ -1,0 +1,25 @@
+<!doctype html><html lang="en" data-palm-theme="midnight"><head><meta charset="utf-8"><title>Search clear focus</title></head><body><script type="module">
+import {mountSearchInput} from '../../dist/search-input.js';import '@palmui/tokens/palm.css';import '@palmui/styles/index.css';import '../../styles/index.css';
+function elements(mode){
+  const outer=document.createElement('div');document.body.append(outer);
+  const tree=mode==='document'?document:outer.attachShadow({mode});
+  if(mode!=='document')for(const style of document.head.querySelectorAll('style'))tree.append(style.cloneNode(true));
+  const form=document.createElement('form'),host=document.createElement('div'),before=document.createElement('button'),after=document.createElement('button');
+  before.type=after.type='button';before.textContent='Before';after.textContent='After';form.append(before,host,after);(mode==='document'?outer:tree).append(form);
+  return {tree,form,host,before,after};
+}
+function observe({tree,form,host,before,after},readValue,events){
+  const input=host.querySelector('input'),clear=host.querySelector('.palm-ui-search-input__clear');
+  return ()=>{
+    const active=tree.activeElement,current=host.querySelector('.palm-ui-search-input__clear');
+    return {focus:active===input?'input':active===clear?'clear':active===before?'before':active===after?'after':active?.textContent==='Result'?'result':'other',focusVisible:active?.matches(':focus-visible')??false,
+      clearPresent:!!current,clearSame:current===clear,inputSame:host.querySelector('input')===input,visible:input.value,value:readValue(),payload:new FormData(form).get('query'),events:[...events],open:!!host.querySelector('.palm-ui-search-input__dropdown')};
+  };
+}
+window.mountSearch=async(mode,panel)=>{
+  const dom=elements(mode),events=[];
+  const field=mountSearchInput(dom.host,{label:'Search',name:'query',value:'alpha',clearLabel:'Clear',onChange:v=>events.push(['change',v]),onClear:()=>events.push(['clear']),onSearch:v=>events.push(['search',v]),...(panel?{renderPanel(menu){const result=document.createElement('button');result.type='button';result.textContent='Result';menu.append(result);}}:{})});
+  window.api={read:observe(dom,()=>field.value,events),update:async value=>field.update({value})};
+};
+document.body.dataset.ready='true';
+</script></body></html>
