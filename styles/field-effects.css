@@ -52,9 +52,16 @@
   .palm-ui-field--underline .palm-ui-field__control, .palm-ui-field__underline { transition: none; }
 }
 @media (forced-colors: active) {
-  .palm-ui-field--underline .palm-ui-field__control { --palm-field-effect-border: CanvasText; }
-  .palm-ui-field--underline .palm-ui-field__control:focus-within { --palm-field-effect-border: Highlight; }
-  .palm-ui-field__underline { background: Highlight; }
+  .palm-ui-field--underline .palm-ui-field__control,
+  .palm-ui-field--underline .palm-ui-field__control:focus-within,
+  .palm-ui-field--underline[data-invalid="true"] > .palm-ui-field__control,
+  .palm-ui-field--underline .palm-ui-field__control:has(.palm-ui-input:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"])) { --palm-field-effect-border: CanvasText; }
+  /* Match the invalid selectors' specificity so the expanded line cannot
+     cover the system-color boundary with the forced Canvas background.
+     CanvasText also avoids a low-contrast Highlight in some system palettes. */
+  .palm-ui-field__underline,
+  .palm-ui-field[data-invalid="true"] > .palm-ui-field__control > .palm-ui-field__underline,
+  .palm-ui-field__control:has(.palm-ui-input:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"])) > .palm-ui-field__underline { background: CanvasText; }
 }
 
 .palm-ui-field--underline .palm-ui-field__control .palm-ui-input-shell[data-adorned] { block-size: 100%; }

@@ -1,0 +1,5 @@
+<!doctype html><html lang="en" data-palm-theme="midnight"><head><meta charset="utf-8"><title>Underline field contrast</title><style>body{width:640px}</style></head><body><form><button type="button">Before</button><main id="host"></main><button type="button">After</button></form><script type="module">
+import {mountInputField} from '../../dist/index.js';import '@palmui/tokens/palm.css';import '@palmui/styles/index.css';import '../../styles/index.css';
+const events=[],field=mountInputField(document.querySelector('#host'),{label:'Code',name:'code',value:'abcdef',variant:'underline',onChange:v=>events.push(v)});
+window.api={events,value:()=>field.value,update:async error=>field.update({error}),invalidOnly:()=>field.input.setAttribute('aria-invalid','true')};document.body.dataset.ready='true';
+</script></body></html>
