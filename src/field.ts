@@ -5,6 +5,8 @@ export interface FieldOptions {
   id?:string|undefined; labelId?:string|undefined; label:string; hint?:string|undefined; error?:string|undefined; required?:boolean|undefined;
   appearance?:FieldAppearance|undefined;size?:TextFieldSize|undefined;variant?:'standard'|'underline'|undefined;underlineOrigin?:'left'|'center'|'right'|undefined;
   maxlength?:number|undefined;counter?:false|'text'|'progress'|undefined;value?:string|undefined;
+  /** Live announcement when the limit is reached. The {limit} token is replaced with the maximum length. */
+  limitMessage?:string|undefined;
 }
 export interface FieldContext {id:string;describedBy:string|undefined;invalid:boolean;maxlength:number|undefined}
 export interface FieldBinding {
@@ -49,7 +51,8 @@ export function mountField(host:HTMLElement,initial:FieldOptions):FieldBinding {
       const n=(options.value??'').length,limit=ctx.maxlength,s=fieldCounter(n,limit);
       counter.dataset.mode=options.counter;if(s.state)counter.dataset.state=s.state;else delete counter.dataset.state;
       if(options.counter==='progress'){fill.style.transform='scaleX('+s.ratio+')';if(track.parentNode!==counter)counter.prepend(track);}else track.remove();
-      count.id=ctx.id+'-counter';count.textContent=n+' / '+limit;status.textContent=n>=limit?'Достигнут лимит: '+limit+' символов.':'';
+      count.id=ctx.id+'-counter';count.textContent=n+' / '+limit;
+      status.textContent=n>=limit?(options.limitMessage??'Достигнут лимит: {limit} символов.').replaceAll('{limit}',String(limit)):'';
       if(counter.parentNode!==footer)footer.append(counter);
     }else counter.remove();
     if(footer.childElementCount){if(footer.parentNode!==root)root.append(footer);}else footer.remove();

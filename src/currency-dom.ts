@@ -14,6 +14,8 @@ export interface CurrencyBindingOptions extends CurrencyFormatOptions {
   step?: number|undefined;
   largeStep?: number|undefined;
   allowNegative?: boolean|undefined;
+  /** Expose spinbutton semantics and handle step keys. Defaults to true. */
+  keyboardStepping?: boolean|undefined;
   /** Enable pointer holding; legacy bindings remain single-step by default. */
   holdToRepeat?: boolean|undefined;
   increment?: HTMLButtonElement|undefined;
@@ -24,6 +26,7 @@ export interface CurrencyState {readonly value:number|null;readonly draft:string
 export interface CurrencyBinding extends ReadableStore<CurrencyState>{setValue(value:number|null):void;step(direction:-1|1,large?:boolean):boolean;focus():void;destroy():void;}
 export function mountCurrencyInput(options:CurrencyBindingOptions):CurrencyBinding{
   const {input,hidden,increment,decrement}=options,scope=createCleanupScope(),format=createCurrencyFormat(options);
+  const keyboardStepping=options.keyboardStepping!==false;
   assertTextInput(input,['text','search']);assertHiddenValue(input,hidden);
   const buttons=[increment,decrement].filter((button):button is HTMLButtonElement=>!!button);
   if(buttons.some(button=>button.ownerDocument!==input.ownerDocument||button.type!=='button'))throw new TypeError('Currency step buttons must be type=button in the same document');
@@ -59,7 +62,9 @@ export function mountCurrencyInput(options:CurrencyBindingOptions):CurrencyBindi
     if(!editing?.composing&&input.value!==current.draft)input.value=current.draft;
     hidden.value=current.value===null?'':format.canonical.format(current.value);hidden.disabled=input.matches(':disabled');
     input.setCustomValidity(current.error);
-    if(current.value===null)input.removeAttribute('aria-valuenow');else input.setAttribute('aria-valuenow',String(current.value));
+    if(keyboardStepping){
+      if(current.value===null)input.removeAttribute('aria-valuenow');else input.setAttribute('aria-valuenow',String(current.value));
+    }
     if(increment){const next=nextValue(1);increment.disabled=blocked(input)||next===null||next===current.value;}
     if(decrement){const next=nextValue(-1);decrement.disabled=blocked(input)||next===null||next===current.value;}
   }
@@ -88,10 +93,14 @@ export function mountCurrencyInput(options:CurrencyBindingOptions):CurrencyBindi
   const resetGuard=createResetGuard(()=>{editing?.cancel();display(baseline,true);},sync);
   try{
     claim(scope,[input,hidden,...buttons]);scope.add(store.destroy);preserveValidity(scope,input);
-    preserveAttributes(scope,input,['role','inputmode','aria-valuemin','aria-valuemax','aria-valuenow']);preserveAttributes(scope,hidden,['disabled']);
-    input.setAttribute('role','spinbutton');input.inputMode='decimal';
-    if(!invalidBounds&&lower!==undefined)input.setAttribute('aria-valuemin',String(lower));else input.removeAttribute('aria-valuemin');
-    if(!invalidBounds&&upper!==undefined)input.setAttribute('aria-valuemax',String(upper));else input.removeAttribute('aria-valuemax');
+    preserveAttributes(scope,input,['inputmode']);preserveAttributes(scope,hidden,['disabled']);
+    input.inputMode='decimal';
+    if(keyboardStepping){
+      preserveAttributes(scope,input,['role','aria-valuemin','aria-valuemax','aria-valuenow']);
+      input.setAttribute('role','spinbutton');
+      if(!invalidBounds&&lower!==undefined)input.setAttribute('aria-valuemin',String(lower));else input.removeAttribute('aria-valuemin');
+      if(!invalidBounds&&upper!==undefined)input.setAttribute('aria-valuemax',String(upper));else input.removeAttribute('aria-valuemax');
+    }
     for(const button of buttons)preserveAttributes(scope,button,['disabled']);
     editing=bindTextEditing(scope,input,edit,sync,resetGuard.invalidate);
     on(scope,input,'beforeinput',()=>{before={start:input.selectionStart??0,end:input.selectionEnd??0};});
@@ -109,7 +118,7 @@ export function mountCurrencyInput(options:CurrencyBindingOptions):CurrencyBindi
       });
     });
     on(scope,input,'blur',()=>{focused=false;const wasComposing=editing?.composing;editing?.cancel();const current=store.getSnapshot();if(wasComposing||blocked(input)||parseCurrency(current.draft,format,options.allowNegative!==false)?.value!==undefined)display(current.value);else sync();});
-    on(scope,input,'keydown',event=>{
+    if(keyboardStepping)on(scope,input,'keydown',event=>{
       if(event.defaultPrevented||event.isComposing||editing?.composing||blocked(input)||event.ctrlKey||event.metaKey||event.altKey||invalidBounds)return;
       if(['ArrowUp','ArrowDown','PageUp','PageDown'].includes(event.key)){event.preventDefault();move(event.key==='ArrowUp'||event.key==='PageUp'?1:-1,event.shiftKey||event.key.startsWith('Page'));}
     });

@@ -1,5 +1,27 @@
 import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/fixture.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
+
+test('text-mode currency keeps arrow keys and explicit stepping independent',async({page})=>{
+ await page.evaluate(async()=>{
+  const {mountCurrencyInput}=await import('/dist/index.js');
+  const form=document.createElement('form');
+  form.innerHTML='<label>Optional amount <input></label><input type="hidden" name="amount">';
+  document.body.append(form);
+  const [input,hidden]=form.querySelectorAll('input');
+  const changes=[];
+  const binding=mountCurrencyInput({input,hidden,locale:'en-US',currency:'USD',value:-1.25,step:.25,keyboardStepping:false,onChange:value=>changes.push(value)});
+  window.textCurrency={binding,form,changes};
+ });
+ const input=page.getByRole('textbox',{name:'Optional amount',exact:true});
+ await input.press('ArrowUp');
+ await input.press('PageDown');
+ await expect(input).not.toHaveAttribute('aria-valuenow');
+ expect(await page.evaluate(()=>new FormData(window.textCurrency.form).get('amount'))).toBe('-1.25');
+ expect(await page.evaluate(()=>window.textCurrency.changes)).toEqual([]);
+ expect(await page.evaluate(()=>window.textCurrency.binding.step(1))).toBe(true);
+ expect(await page.evaluate(()=>new FormData(window.textCurrency.form).get('amount'))).toBe('-1');
+ expect(await page.evaluate(()=>window.textCurrency.changes)).toEqual([-1]);
+});
 // Synthetic events are not OS clipboard operations. Firefox ignores the
 // constructor's DataTransfer; make the intended fixture data observable.
 async function dispatchTextPaste(locator,text){
