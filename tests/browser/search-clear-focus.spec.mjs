@@ -40,3 +40,36 @@ for(const mode of ['document','open','closed']){
     expect(await read(page)).toMatchObject({focus:'input',open,events:[]});
   });
 }
+
+for (const [mode, initial, action] of [
+  ['document', '', 'forward'], ['document', 'S', 'reverse'], ['document', 'Select', 'forward'],
+  ['open', 'S', 'forward'], ['closed', 'S', 'reverse'], ['document', 'S', 'escape'],
+  ['document', 'S', 'handoff'], ['document', 'S', 'outside'],
+]) {
+  test(`Search result close preserves focus in ${mode} (${initial || 'empty'}, ${action})`, async ({ page }) => {
+    await page.goto('/tests/browser/search-clear-focus.html')
+    await expect(page.locator('body')).toHaveAttribute('data-ready', 'true')
+    await page.evaluate(args => window.mountResults(...args), [mode, initial, action])
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    expect(await read(page)).toMatchObject({ focus: 'input', open: true })
+    if (initial) await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    expect((await read(page)).focus).toBe('result')
+    if (action === 'outside') await page.evaluate(() => window.api.outside())
+    else await page.keyboard.press(action === 'escape' ? 'Escape' : 'Enter')
+    const selected = action !== 'escape' && action !== 'outside'
+    const value = selected ? 'Select' : initial
+    const focus = action === 'outside' || action === 'handoff' ? 'after' : 'input'
+    await expect.poll(() => read(page)).toMatchObject({
+      focus, open: false, value, visible: value, payload: value, inputSame: true,
+      events: selected ? [['select', true]] : [],
+    })
+    if (focus !== 'input') return
+    const reverse = action === 'reverse'
+    await page.keyboard.press(reverse ? 'Shift+Tab' : 'Tab')
+    if (reverse) expect((await read(page)).focus).toBe('before')
+    else await expect(page.getByRole('button', { name: 'Clear', exact: true })).toBeFocused()
+    expect((await read(page)).open).toBe(false)
+  })
+}

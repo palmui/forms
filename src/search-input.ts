@@ -1,4 +1,4 @@
-import { popupGeometry, createCleanupScope, listenOutsideInteraction, listenToViewport, observeAnchorVisibility, viewportBounds, type CleanupScope } from '@palmui/core';
+import { activeElementInTree, canRestoreFocus, popupGeometry, createCleanupScope, listenOutsideInteraction, listenToViewport, observeAnchorVisibility, viewportBounds, type CleanupScope } from '@palmui/core';
 import { mountTextInput, type TextInputOptions, type TextInputBinding, type FieldAppearance } from './text-input.js';
 export interface SearchPanelContext {readonly query:string;readonly loading:boolean;close():void}
 /** Retained panel content may update without replacing focused controls. */
@@ -61,7 +61,14 @@ export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={})
    if(panelBinding&&panelRenderer===renderer&&panelClose){panelBinding.update(panelContext(panelClose));return;}
    releasePanel();if(!visible||disposed||panelClose)return;
    popup.replaceChildren();
-   const closeRenderer=()=>{if(panelClose===closeRenderer)close();};
+   const closeRenderer=()=>{
+     if(panelClose!==closeRenderer)return;
+     const active=activeElementInTree(popup);
+     const owned=active&&popup.contains(active);
+     close();
+     // Renderer cleanup may have destroyed the field or moved focus elsewhere.
+     if(owned&&!disposed&&!blocked()&&canRestoreFocus(input,active))restoreInput();
+   };
    panelClose=closeRenderer;
    const mounted=renderer?.(popup,panelContext(closeRenderer));
    if(panelClose!==closeRenderer){if(typeof mounted==='function')mounted();else mounted?.destroy();return;}
@@ -101,6 +108,10 @@ export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={})
    const geometry=popupGeometry({anchor:rect,viewport});
    Object.assign(popup.style,{left:geometry.left+'px',top:geometry.top+'px',width:geometry.width+'px',maxHeight:geometry.maxHeight+'px',transform:geometry.transform??''});
  }
+ function restoreInput(){
+   restoringFocus=true;
+   try{input.focus({preventScroll:true});}finally{restoringFocus=false;}
+ }
  function close(restoreFocus=false){
    if(!visible)return;visible=false;closing=true;
    const previous=popupScope;popupScope=undefined;
@@ -108,7 +119,8 @@ export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={})
    // whose DOM and listeners are still being retired by this close.
    try{try{previous?.dispose();}finally{try{releasePanel();}finally{
      if(typeof popup.hidePopover==='function'&&popup.matches(':popover-open'))popup.hidePopover();
-     popup.remove();popup.replaceChildren();set(input,'aria-controls',undefined);if(restoreFocus&&!disposed){restoringFocus=true;try{input.focus({preventScroll:true});}finally{restoringFocus=false;}}
+     popup.remove();popup.replaceChildren();set(input,'aria-controls',undefined);
+     if(restoreFocus&&!disposed)restoreInput();
    }}}finally{closing=false;}
  }
  function show(){
@@ -154,7 +166,7 @@ export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={})
    // when no other element has claimed it (including during panel updates).
    const active=document.activeElement;
    if(clearHadFocus&&!clear.isConnected&&!query()&&!disposed&&input.isConnected&&!blocked()&&(!active||active===document.body||active===document.documentElement)){
-     restoringFocus=true;try{input.focus({preventScroll:true});}finally{restoringFocus=false;}
+     restoreInput();
    }
  },destroy(){if(disposed)return;disposed=true;try{close();}finally{scope.dispose();}}};
 }
