@@ -35,7 +35,7 @@ const mount = () => {
     dropdownClass: 'fixture-mention',
     ...(params.get('emit') === 'false' ? { emitInputOnProgrammaticChange: false } : {}),
     searchFunction: async query => [{ id: 1, name: 'Alex Morgan' },
-      ...(params.has('two') ? [{ id: 2, name: 'Alice Jordan' }] : [])].filter(user => user.name.toLowerCase().includes(query.toLowerCase())),
+      ...(params.has('two') ? [{ id: 2, name: 'Alice Jordan' }, { id: 3, name: 'Arden Stone' }] : [])].filter(user => user.name.toLowerCase().includes(query.toLowerCase())),
     onMentionSelect: user => selections.push(user.name),
   });
 };

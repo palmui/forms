@@ -37,7 +37,7 @@ for (const mode of ['textarea', 'contenteditable']) {
 
 for(const mode of ['textarea','contenteditable'])for(const emit of ['default','false']){
   test('Mention programmatic input events in '+mode+' with '+emit,async({page})=>{
-    await page.goto('/tests/browser/mention.html?mode='+mode+'&emit='+emit);
+    await page.goto('/tests/browser/mention.html?mode='+mode+'&emit='+emit+'&two');
     await expect(page.locator('body')).toHaveAttribute('data-ready','true');
     const editor=page.getByRole('textbox',{name:'Mention input'}),dropdown=page.locator('.fixture-mention');
     const read=()=>editor.evaluate(el=>({text:el instanceof HTMLTextAreaElement?el.value:el.textContent,inputs:window.api.inputs(),mentions:window.api.mentions(),selections:[...window.api.selections]}));
@@ -56,8 +56,13 @@ for(const mode of ['textarea','contenteditable'])for(const emit of ['default','f
       expect(cleared.inputs-pushed.inputs).toBe(emit==='default'?1:0);
       expect(cleared.selections).toEqual([]);
       // Ordinary user selection emits an input regardless of the programmatic flag.
-      await editor.click();await editor.pressSequentially('@Al');
-      await expect(dropdown.locator('.mention-item').filter({hasText:'Alex Morgan'})).toBeVisible();
+      await editor.click();await editor.pressSequentially('@Ale');
+      // Earlier query results also contain Alex, but only the final query excludes Alice.
+      const options=dropdown.getByRole('option');
+      await expect(options).toHaveCount(1);
+      await expect(options.first()).toContainText('Alex Morgan');
+      await expect(options.first()).toHaveAttribute('aria-selected','true');
+      await expect(editor).toHaveAttribute('aria-activedescendant',await options.first().getAttribute('id'));
       const typed=await read();
       await editor.press('ArrowDown');await editor.press('Enter');
       await expect.poll(()=>read()).toMatchObject({inputs:typed.inputs+1,mentions:[{id:'1',name:'Alex Morgan'}],selections:['Alex Morgan']});

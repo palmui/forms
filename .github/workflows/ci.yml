@@ -53,10 +53,12 @@ jobs:
           node-version: '22'
       - name: Run unit tests and report compiled module coverage
         run: npm run test:coverage
-      - run: npx playwright install --with-deps chromium firefox
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:browser
       - name: Run browser contracts in Firefox
         run: npm run test:browser -- --browser firefox
+      - name: Run browser contracts in WebKit
+        run: npm run test:browser -- --browser webkit
       - name: Measure browser execution coverage
         run: npm run test:browser:coverage
       - name: Upload browser coverage
