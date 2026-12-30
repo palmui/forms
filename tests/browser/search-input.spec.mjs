@@ -134,3 +134,64 @@ test('search close stays coherent when panel cleanup requests a synchronous reop
   expect(destroyed).toEqual({...closed,mounts:2,cleanups:2});
  }
 });
+
+for (const mode of ['document', 'open', 'closed']) {
+ for (const retirement of ['reopen', 'replace']) {
+  test(`a retired search renderer cannot close the ${mode} panel after ${retirement}`, async ({page}) => {
+   const state = await page.evaluate(async ({mode, retirement}) => {
+    const {mountSearchInput} = await import('/dist/search-input.js');
+    const outer = document.createElement('div');
+    outer.style.cssText = 'position:fixed;top:24px;left:24px;width:280px';
+    document.body.append(outer);
+    const tree = mode === 'document' ? document : outer.attachShadow({mode});
+    const host = document.createElement('div');
+    const callerChild = document.createElement('span');
+    (mode === 'document' ? outer : tree).append(host);
+    host.append(callerChild);
+    const contexts = [], cleaned = [];
+    const renderer = () => (panel, context) => {
+     const mount = contexts.push(context);
+     const button = document.createElement('button');
+     button.textContent = `Result ${mount}`;
+     panel.append(button);
+     return {
+      update(updated) { button.textContent = `Result ${mount}: ${updated.query}`; },
+      destroy() { cleaned.push(mount); },
+     };
+    };
+    const binding = mountSearchInput(host, {renderPanel:renderer()});
+    const read = () => {
+     const id = binding.input.getAttribute('aria-controls');
+     const popup = id && tree.getElementById(id);
+     return {open:binding.open, controls:!!id, topLayer:!!popup && popup.matches(':popover-open'),
+      content:popup ? popup.textContent : null, cleaned:[...cleaned]};
+    };
+    try {
+     binding.show();
+     if (retirement === 'reopen') {
+      binding.close();
+      binding.show();
+     } else binding.update({renderPanel:renderer()});
+     binding.update({value:'updated', loading:true});
+     const before = read();
+     await Promise.resolve().then(contexts[0].close);
+     const afterRetired = read();
+     contexts[1].close();
+     const afterCurrent = read();
+     binding.show();
+     binding.close();
+     const afterBinding = read();
+     binding.destroy();
+     return {before, afterRetired, afterCurrent, afterBinding, keptChild:callerChild.parentNode === host};
+    } finally { binding.destroy(); outer.remove(); }
+   }, {mode, retirement});
+   const active = {open:true, controls:true, topLayer:true, content:'Result 2: updated', cleaned:[1]};
+   const closed = {open:false, controls:false, topLayer:false, content:null};
+   expect(state.before).toEqual(active);
+   expect(state.afterRetired).toEqual(active);
+   expect(state.afterCurrent).toEqual({...closed, cleaned:[1, 2]});
+   expect(state.afterBinding).toEqual({...closed, cleaned:[1, 2, 3]});
+   expect(state.keptChild).toBe(true);
+  });
+ }
+}

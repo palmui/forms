@@ -37,6 +37,7 @@ export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={})
  const scope=createCleanupScope();
  let options={...initial},disposed=false,visible=false,closing=false,restoringFocus=false,popupScope:CleanupScope|undefined;
  let panelCleanup:(()=>void)|undefined,panelBinding:SearchPanelBinding|undefined,panelRenderer:SearchInputOptions['renderPanel'];
+ let panelClose:SearchPanelContext['close']|undefined;
  const root=make(document,'div','palm-ui-search-input'),popup=make(document,'div','palm-ui-search-input__dropdown'),status=make(document,'span','palm-ui-search-input__status');
  const clear=make(document,'button','palm-ui-input-action palm-ui-search-input__clear');clear.type='button';
  do{popup.id='palm-search-'+(++sequence);}while((host.getRootNode() as Document|ShadowRoot).getElementById(popup.id));
@@ -48,16 +49,22 @@ export function mountSearchInput(host:HTMLElement,initial:SearchInputOptions={})
  function canClear(){return options.clearable!==false&&!blocked()&&query()!=='';}
  function releasePanel(){
    const previous=panelBinding,cleanup=panelCleanup;panelBinding=undefined;panelCleanup=undefined;panelRenderer=undefined;
+   panelClose=undefined;
    try{previous?.destroy();}finally{cleanup?.();}
+ }
+ function panelContext(close:SearchPanelContext['close']):SearchPanelContext{
+   return {query:query(),loading:Boolean(options.loading),close};
  }
  function refreshPanel(){
    if(!visible||disposed)return;
-   const renderer=options.renderPanel,context:SearchPanelContext={query:query(),loading:Boolean(options.loading),close};
-   if(panelBinding&&panelRenderer===renderer){panelBinding.update(context);return;}
-   releasePanel();if(!visible||disposed)return;
+   const renderer=options.renderPanel;
+   if(panelBinding&&panelRenderer===renderer&&panelClose){panelBinding.update(panelContext(panelClose));return;}
+   releasePanel();if(!visible||disposed||panelClose)return;
    popup.replaceChildren();
-   const mounted=renderer?.(popup,context);
-   if(!visible||disposed){if(typeof mounted==='function')mounted();else mounted?.destroy();return;}
+   const closeRenderer=()=>{if(panelClose===closeRenderer)close();};
+   panelClose=closeRenderer;
+   const mounted=renderer?.(popup,panelContext(closeRenderer));
+   if(panelClose!==closeRenderer){if(typeof mounted==='function')mounted();else mounted?.destroy();return;}
    panelRenderer=renderer;
    if(typeof mounted==='function')panelCleanup=mounted;else if(mounted)panelBinding=mounted;
  }
